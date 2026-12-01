@@ -10,12 +10,12 @@
   const API_BASE = window.NP_API_BASE || "/api";
 
   const COMPETENCIES = [
-    { id: "subject", icon: "📚", label: "Предметные", short: "Предмет", color: "green", desc: "Знание предмета, научная база" },
-    { id: "pedagogy", icon: "🧠", label: "Психолого-педагогическое", short: "Психология", color: "purple", desc: "Управление классом, работа с учениками" },
-    { id: "method", icon: "📋", label: "Методическое", short: "Методика", color: "magenta", desc: "Планирование, разработка рабочих программ" },
-    { id: "digital", icon: "💻", label: "Цифровое / ИКТ", short: "Цифра", color: "yellow", desc: "МЭШ, ЭОР, медиаграмотность" },
-    { id: "communication", icon: "🗣️", label: "Коммуникативное", short: "Общение", color: "purple", desc: "Родители, коллеги, администрация" },
-    { id: "personal", icon: "⭐", label: "Личностное", short: "Бренд", color: "magenta", desc: "Бренд педагога, конкурсы, лидерство" },
+    { id: "subject", icon: "📚", iconName: "fileText", label: "Предметные", short: "Предмет", color: "green", desc: "Знание предмета, научная база" },
+    { id: "pedagogy", icon: "🧠", iconName: "bot", label: "Психолого-педагогическое", short: "Психология", color: "purple", desc: "Управление классом, работа с учениками" },
+    { id: "method", icon: "📋", iconName: "clipboard", label: "Методическое", short: "Методика", color: "magenta", desc: "Планирование, разработка рабочих программ" },
+    { id: "digital", icon: "💻", iconName: "globe", label: "Цифровое / ИКТ", short: "Цифра", color: "yellow", desc: "МЭШ, ЭОР, медиаграмотность" },
+    { id: "communication", icon: "🗣️", iconName: "users", label: "Коммуникативное", short: "Общение", color: "purple", desc: "Родители, коллеги, администрация" },
+    { id: "personal", icon: "⭐", iconName: "sparkle", label: "Личностное", short: "Бренд", color: "magenta", desc: "Бренд педагога, конкурсы, лидерство" },
   ];
   const ALGO_STAGES = ["Диагностика дефицитов", "Создание пары наставник—наставляемый", "Корректировка карты", "Обучение и мероприятия", "Рефлексивный анализ", "Цифровое портфолио"];
   const NOTE_CATS = ["Личное", "Урок", "Наставничество", "Мероприятие", "Рефлексия", "Администрирование"];
@@ -44,6 +44,23 @@
       throw err;
     }
     return data;
+  }
+
+  async function generateInBackground(path, body) {
+    const data = await request("POST", path, { ...body, background: true });
+    if (!data.jobId) return data; // Compatible with a server that still replies synchronously.
+    const statusPath = `/ai/roadmap/generation/${encodeURIComponent(data.jobId)}`;
+    const deadline = Date.now() + 100_000;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      try {
+        const status = await request("GET", statusPath);
+        if (status.status === "complete") return status;
+      } catch (error) {
+        if (!error.network && ![502, 503, 504].includes(error.status)) throw error;
+      }
+    }
+    throw new Error("Результат ещё не получен. Проверьте раздел «Дорожная карта» чуть позже.");
   }
 
   async function download(path, filename) {
@@ -197,10 +214,10 @@
     async aiStatus() { return request("GET", "/ai/status"); },
     async getAiChat() { return request("GET", "/ai/chat"); },
     async startDiagnostic() { const data = await request("POST", "/ai/diagnostic/start"); return data.messages; },
-    async replyDiagnostic(text) { return request("POST", "/ai/diagnostic/reply", { text }); },
+    async replyDiagnostic(text) { return request("POST", "/ai/diagnostic/reply", { text, background: true }); },
     async chatWithAi(text) { const data = await request("POST", "/ai/chat", { text }); return data.messages; },
     async quickActions() { const data = await request("GET", "/ai/quick-actions"); return data.actions; },
-    async generateRoadmap(region) { const data = await request("POST", "/ai/roadmap/generate", { region }); return data.roadmap; },
+    async generateRoadmap(region) { const data = await generateInBackground("/ai/roadmap/generate", { region }); return data.roadmap; },
     async getRoadmap() { const data = await request("GET", "/ai/roadmap"); return data.roadmap; },
     async addProgress(item) { const data = await request("POST", "/ai/roadmap/progress", item); return data.progress; },
     async listProgress() { const data = await request("GET", "/ai/roadmap/progress"); return data.progress; },
@@ -219,7 +236,7 @@
     async saveMenteeRoadmap(userId, payload) { const data = await request("PUT", `/ai/roadmap/mentee/${userId}`, payload); return data.roadmap; },
     async approveMenteeRoadmap(userId, mentorComment) { const data = await request("POST", `/ai/roadmap/mentee/${userId}/approve`, { mentorComment }); return data.roadmap; },
     async requestMenteeRoadmapChanges(userId, comment) { const data = await request("POST", `/ai/roadmap/mentee/${userId}/request-changes`, { comment }); return data.roadmap; },
-    async reviseMenteeRoadmap(userId) { const data = await request("POST", `/ai/roadmap/mentee/${userId}/ai-revise`); return data.workflow; },
+    async reviseMenteeRoadmap(userId) { const data = await generateInBackground(`/ai/roadmap/mentee/${userId}/ai-revise`); return data.workflow; },
 
     // ---- структурированная диагностика (реальный тест из диссертации) ----
     async diagnosticItems() { return request("GET", "/diagnostic/items"); },

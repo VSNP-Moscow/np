@@ -39,11 +39,11 @@
       { email: "admin@np.ru", role: "Администратор", badge: "badge-yellow", name: "Администратор", desc: "Управление педагогами и мероприятиями" },
     ];
     demo.forEach(d => {
-      const card = el("div", { class: "account-card" }, [
+      const card = el("button", { class: "account-card", type: "button" }, [
         el("span", { class: "badge " + d.badge }, [d.role]),
         el("h5", {}, [d.name]),
-        el("p", {}, [d.email + " · 123456"]),
-        el("p", { style: "margin-top:8px; font-family:var(--font-body); color:var(--ink-soft);" }, [d.desc]),
+        el("p", { class: "account-card-login" }, [d.email + " · 123456"]),
+        el("p", { class: "account-card-desc" }, [d.desc]),
       ]);
       card.addEventListener("click", () => quickLogin(d.email));
       accWrap.appendChild(card);
@@ -286,7 +286,7 @@
     if (onboardingRequired) sidebar.appendChild(el("div", { class: "onboarding-side-note" }, ["Сначала завершите диагностику. Остальные разделы откроются автоматически."]));
 
     if (!AI_LIVE) {
-      sidebar.appendChild(el("div", { class: "badge badge-yellow", style: "margin-bottom:14px; width:100%; box-sizing:border-box; text-align:center; padding:8px;" }, ["⚠️ Офлайн-режим ИИ"]));
+      sidebar.appendChild(el("div", { class: "badge badge-yellow", style: "margin-bottom:14px; width:100%; box-sizing:border-box; text-align:center; padding:8px;" }, ["Офлайн-режим ИИ"]));
     }
 
     navItems.forEach(n => {
@@ -341,7 +341,7 @@
     const pct = xp % 100;
     return el("div", { class: "coin-widget" }, [
       el("div", { style: "display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;" }, [
-        el("span", { style: "font-weight:700; font-size:13px;" }, ["🪙 " + (user.coins || 0)]),
+        el("span", { class: "coin-widget-coins" }, [appIcon("coin", 14), String(user.coins || 0)]),
         el("span", { style: "font-size:11px; color:var(--ink-faint); font-weight:700;" }, ["Уровень " + level]),
       ]),
       el("div", { class: "xp-bar" }, [el("div", { class: "xp-bar-fill", style: `width:${pct}%;` })]),
@@ -398,7 +398,7 @@
       if (epoch !== renderEpoch) return;
       main.innerHTML = "";
       apiErr(e);
-      main.appendChild(emptyState("⚠️", "Не удалось загрузить данные", e.message));
+      main.appendChild(emptyState("compass", "Не удалось загрузить данные", e.message));
     }
   }
 
@@ -415,7 +415,7 @@
     if (user.role === "admin") return renderAdminDashboard(main, user);
     if (user.role === "mentor") return renderMentorDashboard(main, user);
 
-    topbar(main, `Привет, ${user.fullName.split(" ")[0]} 👋`, `${user.subject} · ${API.roleLabel(user.role)} · стаж ${user.yearsExperience} лет · ${user.region || "регион не указан"}`);
+    topbar(main, `Привет, ${user.fullName.split(" ")[0]}`, `${user.subject} · ${API.roleLabel(user.role)} · стаж ${user.yearsExperience} лет · ${user.region || "регион не указан"}`);
 
     const has = API.hasScores(user);
     const grid = el("div", { class: "grid-4" });
@@ -429,47 +429,50 @@
 
     const nudge = await API.getNudge();
     if (nudge.suggestion) {
-      main.appendChild(el("div", { class: "card", style: "margin-top:16px; border-color:var(--yellow-pastel-2); display:flex; gap:12px; align-items:center;" }, [
-        el("span", { style: "font-size:22px;" }, ["👋"]),
-        el("p", { style: "font-size:13.5px; color:var(--ink-soft);" }, [nudge.suggestion]),
+      main.appendChild(el("div", { class: "ai-nudge" }, [
+        el("span", { class: "ai-nudge-ic" }, [appIcon("bot", 17)]),
+        el("p", {}, [nudge.suggestion]),
       ]));
     }
     if (has) {
-      const digestCard = el("div", { class: "card", style: "margin-top:16px; background:var(--gradient-brand); color:#fff;" }, [
-        el("div", { style: "font-size:12px; font-weight:700; opacity:.85; margin-bottom:6px;" }, ["🤖 ИИ-НАСТАВНИК · ЧТО ДАЛЬШЕ"]),
+      const digestCard = el("div", { class: "ai-panel" }, [
+        el("div", { class: "ai-panel-head" }, [appIcon("bot", 17), el("span", {}, ["ИИ-наставник · что дальше"])]),
       ]);
-      const digestText = el("p", { style: "font-size:14px; line-height:1.4;" }, ["Загружаю…"]);
+      const digestText = el("p", { class: "ai-panel-text" }, ["Загружаю…"]);
       digestCard.appendChild(digestText);
       main.appendChild(digestCard);
       API.getDigest().then(d => { digestText.textContent = d.text; }).catch(() => { digestText.textContent = "Не удалось загрузить дайджест."; });
     }
 
     const cols = el("div", { class: "grid-2", style: "margin-top:18px; align-items:start;" });
-    const aiCta = el("div", { class: "roadmap-cta" }, [
-      el("div", { class: "big" }, ["🤖"]),
-      el("h4", {}, [has ? "Поговорить с ИИ-наставником" : "Пройти диалоговую диагностику"]),
-      el("p", {}, [has ? "Задайте вопрос или предложите корректировку утверждённого плана" : "Ответьте своими словами на 18 рабочих ситуаций"]),
+    const aiCta = el("button", { class: "ai-cta" }, [
+      el("span", { class: "ai-cta-ic" }, [appIcon("bot", 26)]),
+      el("span", { class: "ai-cta-body" }, [
+        el("b", {}, [has ? "Поговорить с ИИ-наставником" : "Пройти диалоговую диагностику"]),
+        el("p", {}, [has ? "Задайте вопрос или предложите корректировку утверждённого плана" : "Ответьте своими словами на 18 рабочих ситуаций"]),
+      ]),
+      el("span", { class: "ai-cta-arrow" }, ["→"]),
     ]);
     aiCta.addEventListener("click", () => go("assistant"));
     const leftCol = el("div", {}, [aiCta]);
-    const compCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["📊 Компетенции"])]);
+    const compCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Компетенции"])]);
     if (!has) compCard.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Пока нет данных — пройдите диагностику с ИИ-наставником."]));
     else API.COMPETENCIES.forEach(c => compCard.appendChild(miniScoreRow(c, user.scores[c.id])));
     leftCol.appendChild(compCard);
     cols.appendChild(leftCol);
 
     const rightCol = el("div", {});
-    const evCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["📅 Ближайшие мероприятия"])]);
+    const evCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Ближайшие мероприятия"])]);
     const upcoming = events.filter(e => !e.completed).slice(0, 3);
     if (!upcoming.length) evCard.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Мероприятий пока нет."]));
     upcoming.forEach(e => evCard.appendChild(smallEventRow(e)));
-    const evAllBtn = el("button", { class: "btn btn-ghost btn-sm", style: "margin-top:6px;" }, ["Все мероприятия →"]);
+    const evAllBtn = el("button", { class: "btn btn-ghost btn-sm", style: "margin-top:6px;" }, ["Все мероприятия"]);
     evAllBtn.addEventListener("click", () => go("events"));
     evCard.appendChild(evAllBtn);
     rightCol.appendChild(evCard);
 
     const notes = await API.listNotes();
-    const noteCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["📝 Последние заметки"])]);
+    const noteCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Последние заметки"])]);
     if (!notes.length) noteCard.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Заметок ещё нет."]));
     notes.slice(0, 3).forEach(n => noteCard.appendChild(el("div", { style: "padding:10px 0; border-bottom:1px solid var(--border);" }, [el("b", { style: "font-size:13.5px;" }, [n.title]), el("div", { style: "font-size:12px; color:var(--ink-faint); margin-top:2px;" }, [n.category])])));
     rightCol.appendChild(noteCard);
@@ -478,12 +481,12 @@
   }
 
   function statTile(color, label, value) {
-    return el("div", { class: `stat-tile stat-${color}`, style: `background:var(--${color}-pastel); color:var(--${color}-ink);` }, [el("b", {}, [value]), el("span", {}, [label.toUpperCase()])]);
+    return el("div", { class: `stat-tile stat-${color}` }, [el("b", {}, [value]), el("span", {}, [label])]);
   }
   function miniScoreRow(c, score) {
     const pct = score ? (score / 5) * 100 : 0;
     return el("div", { style: "margin-bottom:12px;" }, [
-      el("div", { style: "display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;" }, [el("span", {}, [c.icon + " " + c.label]), el("span", { class: "mono", style: "color:var(--ink-faint);" }, [score ? score + "/5" : "—"])]),
+      el("div", { style: "display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;" }, [el("span", { class: "score-row-label" }, [appIcon(c.iconName || "compass", 15), c.label]), el("span", { class: "mono", style: "color:var(--ink-faint);" }, [score ? score + "/5" : "—"])]),
       el("div", { class: "progress-track" }, [el("div", { class: "progress-fill", style: `width:${pct}%;` })]),
     ]);
   }
@@ -491,14 +494,14 @@
     const comp = API.competency(e.area);
     return el("div", { style: "padding:9px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; gap:10px; align-items:center;" }, [
       el("div", {}, [el("div", { style: "font-size:13.5px; font-weight:700;" }, [e.title]), el("div", { style: "font-size:12px; color:var(--ink-faint);" }, [`${e.date} · ${e.time || ""}`])]),
-      el("span", { class: "badge badge-" + comp.color }, [comp.icon]),
+      el("span", { class: "badge badge-" + comp.color }, [appIcon(comp.iconName || "compass", 13), comp.label.slice(0, 1) ? comp.short : ""]),
     ]);
   }
 
   async function renderLeaderboard(main, currentUser) {
     topbar(main, "Рейтинг педагогов", "Уровень определяется накопленным опытом; при равенстве выше педагог с большим числом койнов");
     const leaders = await API.getLeaderboard();
-    if (!leaders.length) { main.appendChild(emptyState("", "Рейтинг пока пуст", "Первые позиции появятся после выполнения заданий и мероприятий.")); return; }
+    if (!leaders.length) { main.appendChild(emptyState("compass", "Рейтинг пока пуст", "Первые позиции появятся после выполнения заданий и мероприятий.")); return; }
 
     const podium = el("div", { class: "leader-podium" });
     leaders.slice(0, 3).forEach((leader) => podium.appendChild(el("article", { class: `leader-card rank-${leader.rank}` }, [
@@ -522,7 +525,7 @@
   }
 
   async function renderMentorDashboard(main, user) {
-    topbar(main, `Здравствуйте, ${user.fullName.split(" ")[0]} 👋`, `Наставник · ${user.subject}`);
+    topbar(main, `Здравствуйте, ${user.fullName.split(" ")[0]}`, `Наставник · ${user.subject}`);
     const mentees = await API.listUsers("user");
     const pending = await API.pendingMentees();
     const grid = el("div", { class: "grid-4" });
@@ -536,7 +539,7 @@
     main.appendChild(grid);
 
     if (pending.length) {
-      const pCard = el("div", { class: "card", style: "margin-top:18px; border-color:var(--yellow-pastel-2);" }, [el("div", { class: "card-title" }, [`⏳ Заявки на наставничество (${pending.length})`])]);
+      const pCard = el("div", { class: "card", style: "margin-top:18px; border-color:var(--yellow-pastel-2);" }, [el("div", { class: "card-title" }, [`Заявки на наставничество (${pending.length})`])]);
       pending.forEach(p => {
         const row = el("div", { style: "display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border);" }, [
           avatarNode(p, "sm"),
@@ -552,7 +555,7 @@
       main.appendChild(pCard);
     }
 
-    const card = el("div", { class: "card", style: "margin-top:18px;" }, [el("div", { class: "card-title" }, ["🎓 Мои подопечные"])]);
+    const card = el("div", { class: "card", style: "margin-top:18px;" }, [el("div", { class: "card-title" }, ["Мои подопечные"])]);
     if (!mentees.length) card.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Педагоги пока не закреплены за вами."]));
     mentees.forEach(m => card.appendChild(menteeRow(m, () => go("mentees", m.id))));
     main.appendChild(card);
@@ -562,7 +565,7 @@
     const row = el("div", { style: "display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); cursor:pointer;" });
     row.appendChild(avatarNode(m, "sm"));
     row.appendChild(el("div", { style: "flex:1;" }, [el("div", { style: "font-weight:700; font-size:14px;" }, [m.fullName]), el("div", { style: "font-size:12px; color:var(--ink-faint);" }, [`${m.subject} · ${m.region || "без региона"} · балл ${API.hasScores(m) ? API.avgScore(m).toFixed(1) : "—"}`])]));
-    row.appendChild(el("span", { class: "badge badge-purple" }, ["Открыть →"]));
+    row.appendChild(el("span", { class: "badge badge-purple" }, ["Открыть"]));
     row.addEventListener("click", onClick);
     return row;
   }
@@ -578,11 +581,11 @@
     main.appendChild(grid);
     if (!AI_LIVE) {
       main.appendChild(el("div", { class: "card", style: "margin-top:18px; border-color:var(--yellow-pastel-2);" }, [
-        el("div", { class: "card-title" }, ["⚠️ ИИ работает в офлайн-режиме"]),
+        el("div", { class: "card-title" }, ["ИИ работает в офлайн-режиме"]),
         el("p", { style: "font-size:13.5px; color:var(--ink-soft);" }, ["Поиск реальных мероприятий по регионам недоступен. Проверьте ключ AI-провайдера в настройках Render и перезапустите сервис."]),
       ]));
     }
-    const card = el("div", { class: "card", style: "margin-top:18px;" }, [el("div", { class: "card-title" }, ["👥 Молодые педагоги"])]);
+    const card = el("div", { class: "card", style: "margin-top:18px;" }, [el("div", { class: "card-title" }, ["Молодые педагоги"])]);
     if (!teachers.length) card.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Педагогов пока нет."]));
     teachers.forEach(t => card.appendChild(menteeRow(t, () => go("users", t.id))));
     main.appendChild(card);
@@ -593,7 +596,7 @@
 
   async function renderAssistant(main, user) {
     const onboarding = user.role === "user" && !API.hasScores(user);
-    topbar(main, onboarding ? "Стартовая диагностика" : "🤖 ИИ-ассистент пары", onboarding ? "Обязательный первый шаг · отвечайте своими словами" : "ИИ предлагает изменения, наставник проверяет и утверждает");
+    topbar(main, onboarding ? "Стартовая диагностика" : "ИИ-ассистент пары", onboarding ? "Обязательный первый шаг · отвечайте своими словами" : "ИИ предлагает изменения, наставник проверяет и утверждает");
 
     const shellDiv = el("div", { class: "chat-shell" });
     const scroll = el("div", { class: "chat-scroll", id: "chatScroll" });
@@ -619,7 +622,7 @@
     } else {
       if (!history.length) {
         const st = await API.aiStatus();
-        history = [{ role: "ai", text: `С возвращением, ${user.fullName.split(" ")[0]}! 👋 Выберите быстрое действие ниже или напишите, что вас беспокоит.` }];
+        history = [{ role: "ai", text: `С возвращением, ${user.fullName.split(" ")[0]}! Выберите быстрое действие ниже или напишите, что вас беспокоит.` }];
       }
       history.forEach(m => scroll.appendChild(renderMsg(m)));
     }
@@ -632,7 +635,7 @@
         chip.addEventListener("click", () => sendFromUser(user, q.prompt, scroll, q.id === "map"));
         quickRow.appendChild(chip);
       });
-      const redo = el("button", { class: "chip" }, ["🔁 Пройти диагностику заново"]);
+      const redo = el("button", { class: "chip" }, ["Пройти диагностику заново"]);
       redo.addEventListener("click", () => beginDiagnostic(user, scroll));
       quickRow.appendChild(redo);
     }
@@ -640,7 +643,7 @@
 
     const inputBar = el("div", { class: "chat-input-bar" });
     const input = el("input", { type: "text", placeholder: diagActive ? "Ответьте своими словами…" : "Спросите что угодно, например: как справиться с шумным классом?" });
-    const sendBtn = el("button", { class: "chat-send" }, ["➤"]);
+    const sendBtn = el("button", { class: "chat-send", "aria-label": "Отправить" }, [appIcon("send", 18)]);
     const doSend = () => { const v = input.value.trim(); if (!v) return; input.value = ""; sendFromUser(user, v, scroll); };
     sendBtn.addEventListener("click", doSend);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") doSend(); });
@@ -651,13 +654,13 @@
 
   function introCard(user) {
     const card = el("div", { class: "card", style: "max-width:560px;" }, [
-      el("div", { style: "font-size:38px; margin-bottom:10px;" }, ["🤖"]),
+      el("div", { class: "diag-hero-ic" }, [appIcon("bot", 40)]),
       el("h3", { style: "margin-bottom:8px;" }, ["Здравствуйте, " + user.fullName.split(" ")[0] + "!"]),
       el("p", { style: "color:var(--ink-soft); font-size:14.5px; margin-bottom:18px;" }, [
         `Я — ваш ИИ-наставник. Разберём 18 реальных рабочих ситуаций по 6 направлениям компетенций. Можно отвечать своими словами: ИИ оценит контекст, уточнит затруднения и ${AI_LIVE ? "подберёт мероприятия для региона «" + (user.region || "не указан") + "»" : "соберёт персональный профиль"}.`,
       ]),
     ]);
-    const btn = el("button", { class: "btn btn-primary" }, ["Начать диагностику 💬"]);
+    const btn = el("button", { class: "btn btn-primary" }, ["Начать диагностику"]);
     btn.addEventListener("click", () => beginDiagnostic(user, $("#chatScroll")));
     card.appendChild(btn);
     return card;
@@ -667,7 +670,7 @@
     const competency = API.competency(progress.competency);
     return el("div", { class: "diagnostic-progress", id: "diagnosticProgress" }, [
       el("div", { class: "diagnostic-progress-head" }, [
-        el("span", { id: "diagnosticProgressLabel" }, [`${competency?.icon || "🧭"} Вопрос ${progress.current} из ${progress.total}`]),
+        el("span", { id: "diagnosticProgressLabel" }, [`Вопрос ${progress.current} из ${progress.total}`]),
         el("b", { id: "diagnosticProgressPercent" }, [`${progress.percent}%`]),
       ]),
       el("div", { class: "diagnostic-progress-track" }, [el("div", { id: "diagnosticProgressFill", style: `width:${progress.percent}%;` })]),
@@ -680,7 +683,7 @@
     const label = $("#diagnosticProgressLabel");
     const percent = $("#diagnosticProgressPercent");
     const fill = $("#diagnosticProgressFill");
-    if (label) label.textContent = `${competency?.icon || "🧭"} Вопрос ${progress.current} из ${progress.total}`;
+    if (label) label.textContent = `Вопрос ${progress.current} из ${progress.total}`;
     if (percent) percent.textContent = `${progress.percent}%`;
     if (fill) fill.style.width = `${progress.percent}%`;
   }
@@ -698,7 +701,7 @@
 
   function renderMsg(m) {
     const row = el("div", { class: "msg-row " + (m.role === "user" ? "me" : "ai") });
-    if (m.role !== "user") row.appendChild(el("div", { class: "msg-avatar ai" }, ["🤖"]));
+    if (m.role !== "user") row.appendChild(el("div", { class: "msg-avatar ai" }, [appIcon("bot", 17)]));
     row.appendChild(el("div", { class: "msg-bubble", html: mdLite(m.text) }));
     const wrap = el("div", {}, [row]);
     if (!diagnosticActiveFlag && m.chips && m.chips.length) {
@@ -715,7 +718,7 @@
 
   function typingBubble(text) {
     return el("div", { class: "msg-row ai" }, [
-      el("div", { class: "msg-avatar ai" }, ["🤖"]),
+      el("div", { class: "msg-avatar ai" }, [appIcon("bot", 17)]),
       el("div", { class: "msg-bubble" }, [text ? text + " " : "", el("span", { class: "typing-dots" }, [el("span"), el("span"), el("span")])]),
     ]);
   }
@@ -725,7 +728,7 @@
     scroll.scrollTop = scroll.scrollHeight;
 
     const wasDiagnosticActive = diagnosticActiveFlag;
-    const typing = typingBubble(wasDiagnosticActive ? "" : (isRoadmapAction ? "🔎 Ищу мероприятия в интернете, это может занять до минуты…" : ""));
+    const typing = typingBubble(wasDiagnosticActive ? "" : (isRoadmapAction ? "Ищу мероприятия в интернете, это может занять около минуты…" : ""));
     scroll.appendChild(typing);
     scroll.scrollTop = scroll.scrollHeight;
 
@@ -746,8 +749,7 @@
       } else if (isRoadmapAction) {
         const rm = await API.generateRoadmap(user.region);
         typing.remove();
-        const summary = rm.mode === "live" ? `✅ Готово! Нашёл мероприятия для региона «${rm.region}». Подробности — на вкладке «Дорожная карта».` : rm.mode === "ai" ? `🤖 Готово! ИИ-наставник собрал карту из каталога платформы для региона «${rm.region}».` : `⚠️ ${rm.summary}`;
-        scroll.appendChild(renderMsg({ role: "ai", text: summary }));
+        scroll.appendChild(renderMsg({ role: "ai", text: roadmapUpdateMessage(rm) }));
         scroll.scrollTop = scroll.scrollHeight;
       } else {
         const msgs = await API.chatWithAi(text);
@@ -761,19 +763,30 @@
     }
   }
 
+  function roadmapSummary(rm) {
+    const summary = rm.summary || "";
+    // Older approved maps can still contain server setup instructions.
+    return rm.mode === "offline"
+      ? summary.replace(/\s*Чтобы включить поиск реальных мероприятий по региону, укажите GROQ_API_KEY на сервере\./i, "")
+      : summary;
+  }
+
+  function roadmapUpdateMessage(rm) {
+    const result = rm.proposal || rm;
+    const summary = result.mode === "live"
+      ? `В интернете найдены мероприятия для региона «${result.region}».`
+      : roadmapSummary(result) || "Проект составлен из каталога платформы.";
+    return result.status === "mentor_review" ? `${summary}\n\nПроект ожидает проверки наставника.` : summary;
+  }
+
   async function autoGenerateRoadmap(user, scroll) {
-    const typing = typingBubble("🔎 Ищу реальные мероприятия для региона «" + (user.region || "—") + "»…");
+    const typing = typingBubble("Ищу реальные мероприятия для региона «" + (user.region || "—") + "»…");
     scroll.appendChild(typing);
     scroll.scrollTop = scroll.scrollHeight;
     try {
       const rm = await API.generateRoadmap(user.region);
       typing.remove();
-      const text = rm.mode === "live"
-        ? `🗺️ Дорожная карта готова! Нашёл мероприятия для региона «${rm.region}». Откройте вкладку «Дорожная карта», чтобы посмотреть.`
-        : rm.mode === "ai"
-          ? `🗺️ Дорожная карта готова: ИИ-наставник обработал каталог платформы для региона «${rm.region}».`
-          : `🗺️ Дорожная карта готова (офлайн-режим — мероприятия из общего каталога). ${rm.summary}`;
-      scroll.appendChild(renderMsg({ role: "ai", text }));
+      scroll.appendChild(renderMsg({ role: "ai", text: roadmapUpdateMessage(rm) }));
       scroll.scrollTop = scroll.scrollHeight;
     } catch (e) {
       typing.remove();
@@ -783,16 +796,16 @@
 
   /* =========================== ROADMAP =========================== */
   async function renderRoadmap(main, user) {
-    topbar(main, "🗺️ Дорожная карта", `Регион: ${user.region || "не указан"}`, [
-      (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["🔎 Обновить (поиск в интернете)"]); b.addEventListener("click", () => regenerateRoadmap(user)); return b; })(),
+    topbar(main, "Дорожная карта", `Регион: ${user.region || "не указан"}`, [
+      (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["Обновить (поиск в интернете)"]); b.addEventListener("click", () => regenerateRoadmap(user)); return b; })(),
     ]);
     if (!API.hasScores(user)) {
-      main.appendChild(emptyState("🗺️", "Дорожная карта не сформирована", "Пройдите диалоговую диагностику с ИИ-наставником — маршрут соберётся автоматически.", "Начать диагностику", () => go("assistant")));
+      main.appendChild(emptyState("map", "Дорожная карта не сформирована", "Пройдите диалоговую диагностику с ИИ-наставником — маршрут соберётся автоматически.", "Начать диагностику", () => go("assistant")));
       return;
     }
     const rm = await API.getRoadmap();
     if (!rm) {
-      main.appendChild(emptyState("🗺️", "Карта ещё не построена", "Нажмите «Обновить», чтобы ИИ нашёл мероприятия под ваши баллы.", "Построить карту", () => regenerateRoadmap(user)));
+      main.appendChild(emptyState("map", "Карта ещё не построена", "Нажмите «Обновить», чтобы ИИ нашёл мероприятия под ваши баллы.", "Построить карту", () => regenerateRoadmap(user)));
       return;
     }
     const progress = await API.listProgress();
@@ -801,17 +814,15 @@
     // "постоянно обновляющийся список мероприятий": если карта старше 4 дней, тихо обновляем в фоне,
     // Не более раза в сутки на клиенте, чтобы бережно расходовать квоту AI-провайдера.
     const todayKey = "np-auto-refresh-" + new Date().toISOString().slice(0, 10);
-    if (rm.stale && !localStorage.getItem(todayKey)) {
+    if ((rm.proposal || rm).stale && !localStorage.getItem(todayKey)) {
       localStorage.setItem(todayKey, "1");
-      const badge = el("div", { class: "mode-badge offline", style: "margin-bottom:10px;" }, ["🔄 Карта могла устареть — обновляю в фоне…"]);
+      const badge = el("div", { class: "mode-badge offline", style: "margin-bottom:10px;" }, ["Карта могла устареть — обновляю в фоне…"]);
       main.insertBefore(badge, main.firstChild);
       API.generateRoadmap(user.region).then(async (fresh) => {
-        if (currentView !== "roadmap") return; // пользователь уже ушёл со страницы — не перерисовываем поверх другого экрана
         const freshProgress = await API.listProgress();
-        main.innerHTML = "";
-        topbar(main, "🗺️ Дорожная карта", `Регион: ${fresh.region}`, [
-          (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["🔎 Обновить (поиск в интернете)"]); b.addEventListener("click", () => regenerateRoadmap(user)); return b; })(),
-        ]);
+        if (currentView !== "roadmap" || !badge.isConnected) return;
+        badge.remove();
+        for (const child of [...main.children].slice(1)) child.remove();
         renderRoadmapContent(main, fresh, freshProgress, user.currentStage);
       }).catch(() => badge.remove());
     }
@@ -820,20 +831,22 @@
   async function regenerateRoadmap(user) {
     const main = $("#mainArea");
     main.innerHTML = "";
-    topbar(main, "🗺️ Дорожная карта", `Регион: ${user.region || "не указан"}`);
-    main.appendChild(el("div", { class: "card empty-state" }, [
+    topbar(main, "Дорожная карта", `Регион: ${user.region || "не указан"}`);
+    const loading = el("div", { class: "card empty-state", role: "status" }, [
       el("div", { class: "typing-dots", style: "justify-content:center;" }, [el("span"), el("span"), el("span")]),
-      el("p", { style: "margin-top:14px;" }, [AI_LIVE ? "Ищу реальные мероприятия в интернете — это может занять до минуты…" : "Строю карту из общего каталога…"]),
-    ]));
+      el("p", { style: "margin-top:14px;" }, [AI_LIVE ? "Ищу мероприятия в интернете — это может занять около минуты…" : "Строю карту из общего каталога…"]),
+    ]);
+    main.appendChild(loading);
     try {
       const rm = await API.generateRoadmap(user.region);
       const progress = await API.listProgress();
+      if (currentView !== "roadmap" || !loading.isConnected) return;
       main.innerHTML = "";
-      topbar(main, "🗺️ Дорожная карта", `Регион: ${rm.region}`, [
-        (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["🔎 Обновить (поиск в интернете)"]); b.addEventListener("click", () => regenerateRoadmap(user)); return b; })(),
+      topbar(main, "Дорожная карта", `Регион: ${rm.region}`, [
+        (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["Обновить (поиск в интернете)"]); b.addEventListener("click", () => regenerateRoadmap(user)); return b; })(),
       ]);
       renderRoadmapContent(main, rm, progress, user.currentStage);
-    } catch (e) { apiErr(e); await renderMain(); }
+    } catch (e) { if (loading.isConnected) { apiErr(e); await renderMain(); } }
   }
 
   function renderRoadmapContent(main, rm, progress, currentStage) {
@@ -844,11 +857,27 @@
       el("div", { class: "workflow-mark" }, [approved ? "✓" : "↻"]),
       el("div", { class: "workflow-copy" }, [el("b", {}, [statusLabel]), el("span", {}, [approved ? (rm.mentorComment || "Можно приступать к мероприятиям и фиксировать прогресс.") : (rm.mentorComment || "До публикации карта доступна для просмотра, но не запускает рабочий маршрут.")])]),
     ]));
-    if (rm.proposal) main.appendChild(el("div", { class: "roadmap-workflow pending" }, [el("div", { class: "workflow-mark" }, ["AI"]), el("div", { class: "workflow-copy" }, [el("b", {}, ["Новая редакция находится у наставника"]), el("span", {}, ["Вы продолжаете работать по утверждённой версии, пока наставник не опубликует следующую."])])]));
-    main.appendChild(el("div", { class: "mode-badge " + (rm.mode === "live" || rm.mode === "ai" ? "live" : "offline") }, [rm.mode === "live" ? "✅ Найдено в интернете" : rm.mode === "ai" ? "🤖 Обработано ИИ из каталога" : "⚠️ Офлайн-каталог"]));
-    if (rm.searchStatus?.searchedAt) main.appendChild(el("div", { class: "search-audit" }, [`Поиск: проверено ${rm.searchStatus.checked || 0}, добавлено ${rm.searchStatus.found || 0} · ${new Date(rm.searchStatus.searchedAt).toLocaleString("ru-RU")}`]));
+    if (rm.proposal) {
+      const proposal = rm.proposal;
+      const details = el("details", { class: "card" }, [
+        el("summary", { class: "card-title" }, [proposal.status === "changes_requested" ? "Проект возвращён на доработку" : "Результат обновления · у наставника на проверке"]),
+        el("p", {}, [roadmapSummary(proposal) || "Проект подготовлен по результатам обновления."]),
+        el("p", {}, ["До утверждения вы продолжаете работать по опубликованной карте."]),
+      ]);
+      if (proposal.mode === "live") {
+        (proposal.priorities || []).filter(p => p.events?.length).forEach(p => {
+          details.appendChild(roadmapCompCard(p, false));
+        });
+      }
+      details.open = true;
+      main.appendChild(details);
+    }
+    const mapModeLabel = rm.mode === "live" ? "Найдено в интернете" : rm.mode === "ai" ? "Обработано ИИ из каталога" : "Каталог платформы";
+    main.appendChild(el("div", { class: "mode-badge " + (rm.mode === "offline" ? "offline" : "live") }, [(rm.proposal ? "Утверждённая карта · " : "") + mapModeLabel]));
+    if (rm.mode === "live" && rm.searchStatus?.searchedAt) main.appendChild(el("div", { class: "search-audit" }, [`Поиск: проверено ${rm.searchStatus.checked || 0}, добавлено ${rm.searchStatus.found || 0} · ${new Date(rm.searchStatus.searchedAt).toLocaleString("ru-RU")}`]));
 
-    if (rm.summary) main.appendChild(el("div", { class: "card" }, [el("div", { class: "card-title" }, ["💬 Комментарий ИИ-наставника"]), el("p", { style: "font-size:14px; color:var(--ink-soft);" }, [rm.summary])]));
+    const summary = roadmapSummary(rm);
+    if (summary) main.appendChild(el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Комментарий ИИ-наставника"]), el("p", { style: "font-size:14px; color:var(--ink-soft);" }, [summary])]));
 
     const algoCard = el("section", { class: "card algorithm-card" }, [
       el("div", { class: "section-inline-head" }, [el("div", {}, [
@@ -884,7 +913,7 @@
     (rm.priorities || []).forEach(p => main.appendChild(roadmapCompCard(p, approved)));
 
     if (rm.sources && rm.sources.length) {
-      const srcCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["🔗 Источники поиска"])]);
+      const srcCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Источники поиска"])]);
       rm.sources.slice(0, 12).forEach(u => srcCard.appendChild(el("a", { class: "source-link", href: u, target: "_blank", rel: "noopener" }, [u])));
       main.appendChild(srcCard);
     }
@@ -908,9 +937,9 @@
       else if (match && match.status === "open") { state = "current"; currentAssigned = true; }
       if (state === "locked" && !currentAssigned) { state = "current"; currentAssigned = true; }
 
-      const comp = API.competency(step.competency) || { icon: "❓", label: step.competency };
+      const comp = API.competency(step.competency) || { icon: "?", label: step.competency };
       const row = el("div", { class: "journey-row pos-" + (i % 4) });
-      const node = el("div", { class: "journey-node " + state }, [state === "done" ? "✅" : comp.icon]);
+      const node = el("div", { class: "journey-node " + state }, [state === "done" ? "✓" : (comp.iconName ? appIcon(comp.iconName, 24) : comp.icon)]);
       if (state === "done") node.appendChild(el("span", { class: "check-badge" }, ["✓"]));
       if (canAct) node.addEventListener("click", () => openJourneyNodeModal(step.competency, step.ev, match));
       else node.title = "Доступно после утверждения наставником";
@@ -928,15 +957,15 @@
   function openJourneyNodeModal(competencyId, ev, existing) {
     if (!existing) return openProgressReportModal(competencyId, ev);
     const backdrop = el("div", { class: "modal-backdrop" });
-    const modal = el("div", { class: "modal" }, [
+    const modal = el("div", { class: "modal-card" }, [
       el("h3", { style: "margin-bottom:10px;" }, [ev.title]),
-      el("div", { class: "chip", style: "cursor:default; margin-bottom:12px;" }, [existing.status === "rated" ? "✅ Оценено наставником" : existing.status === "reported" ? "📝 Отчёт на проверке" : "📌 В работе"]),
+      el("div", { class: "chip", style: "cursor:default; margin-bottom:12px;" }, [existing.status === "rated" ? "Оценено наставником" : existing.status === "reported" ? "Отчёт на проверке" : "В работе"]),
     ]);
     if (existing.report_text) modal.appendChild(el("p", { style: "font-size:13.5px; color:var(--ink-soft); margin-bottom:8px;" }, [existing.report_text]));
     if (existing.usefulness_rating) modal.appendChild(el("p", { style: "font-size:12.5px; color:var(--ink-faint);" }, [`Ваша оценка полезности: ${existing.usefulness_rating}/5`]));
     if (existing.mentor_rating) modal.appendChild(el("p", { style: "font-size:12.5px; color:var(--ink-faint);" }, [`Оценка наставника: ${existing.mentor_rating}/5`]));
     if (existing.mentor_feedback) modal.appendChild(el("div", { class: "mentor-feedback-note" }, [el("b", {}, ["Обратная связь наставника"]), el("p", {}, [existing.mentor_feedback])]));
-    if (ev.url) modal.appendChild(el("a", { href: ev.url, target: "_blank", rel: "noopener", style: "display:block; margin-top:8px; font-size:12.5px; color:var(--purple-ink); font-weight:700;" }, ["Открыть источник →"]));
+    if (ev.url) modal.appendChild(el("a", { href: ev.url, target: "_blank", rel: "noopener", style: "display:block; margin-top:8px; font-size:12.5px; color:var(--purple-ink); font-weight:700;" }, ["Открыть источник"]));
     const close = el("button", { class: "btn btn-ghost btn-sm", style: "margin-top:14px;" }, ["Закрыть"]);
     close.addEventListener("click", () => backdrop.remove());
     modal.appendChild(close);
@@ -946,15 +975,15 @@
   }
 
   function roadmapCompCard(p, canAct = true) {
-    const comp = API.competency(p.competency) || { icon: "❓", label: p.competency, color: "purple" };
+    const comp = API.competency(p.competency) || { icon: "?", label: p.competency, color: "purple" };
     const weak = p.score > 0 && p.score <= 2;
     const card = el("div", { class: "card" });
     card.appendChild(el("div", { style: "display:flex; align-items:center; gap:12px; margin-bottom:12px;" }, [
-      el("div", { style: "font-size:24px;" }, [comp.icon]),
-      el("div", { style: "flex:1;" }, [el("div", { style: "font-weight:800; font-size:15px;" }, [comp.label]), weak ? el("span", { class: "badge badge-warn" }, ["⚠️ Дефицит — приоритет"]) : null]),
+      el("div", { class: "comp-hero-ic" }, [appIcon(comp.iconName || "compass", 24)]),
+      el("div", { style: "flex:1;" }, [el("div", { style: "font-weight:800; font-size:15px;" }, [comp.label]), weak ? el("span", { class: "badge badge-warn" }, ["Дефицит — приоритет"]) : null]),
       el("div", { class: "mono", style: `font-size:19px; font-weight:700; color:${weak ? "var(--magenta-ink)" : "var(--purple-ink)"};` }, [p.score ? p.score + "/5" : "—"]),
     ]));
-    const tipsBtn = el("button", { class: "btn btn-ghost btn-sm", style: "margin-bottom:12px;" }, ["💡 Советы Минпросвещения по этому направлению"]);
+    const tipsBtn = el("button", { class: "btn btn-ghost btn-sm", style: "margin-bottom:12px;" }, ["Советы Минпросвещения по этому направлению"]);
     const tipsBox = el("div", { style: "display:none; font-size:12.5px; color:var(--ink-soft); background:var(--bg-alt); padding:10px 14px; border-radius:12px; margin-bottom:12px; white-space:pre-line;" });
     tipsBtn.addEventListener("click", async () => {
       if (tipsBox.style.display === "block") { tipsBox.style.display = "none"; return; }
@@ -973,10 +1002,10 @@
           el("div", { style: "font-size:12px; color:var(--ink-faint); margin:3px 0;" }, [[ev.date, ev.source].filter(Boolean).join(" · ")]),
           ev.description ? el("div", { style: "font-size:12.5px; color:var(--ink-soft);" }, [ev.description]) : null,
         ]);
-        if (ev.url) { const a = el("a", { href: ev.url, target: "_blank", rel: "noopener", style: "font-size:12px; color:var(--purple-ink); font-weight:700;" }, ["Открыть источник →"]); row.appendChild(a); }
-        const takeAttrs = { class: "btn btn-ghost btn-sm", style: "margin-top:6px;" };
+        if (ev.url) { const a = el("a", { href: ev.url, target: "_blank", rel: "noopener", style: "font-size:12px; color:var(--purple-ink); font-weight:700;" }, ["Открыть источник"]); row.appendChild(a); }
+        const takeAttrs = { class: "btn btn-secondary btn-sm roadmap-report-trigger", type: "button" };
         if (!canAct) takeAttrs.disabled = "disabled";
-        const takeBtn = el("button", takeAttrs, [canAct ? "📌 Взять в работу и отчитаться" : "Ожидает утверждения"]);
+        const takeBtn = el("button", takeAttrs, [appIcon("fileText", 16), canAct ? "Взять в работу и отчитаться" : "Ожидает утверждения"]);
         if (canAct) takeBtn.addEventListener("click", () => openProgressReportModal(p.competency, ev));
         row.appendChild(takeBtn);
         card.appendChild(row);
@@ -1049,11 +1078,11 @@
       const footer = el("div", { class: "quiz-footer" });
       const previousAttrs = { class: "btn btn-ghost", type: "button" };
       if (current === 0) previousAttrs.disabled = "disabled";
-      const previous = el("button", previousAttrs, ["← Назад"]);
+      const previous = el("button", previousAttrs, ["Назад"]);
       if (current > 0) previous.addEventListener("click", () => { current -= 1; renderQuestion(); });
       const next = current === questions.length - 1
         ? el("button", { class: "btn btn-primary", type: "button" }, ["Завершить тест"])
-        : el("button", { class: "btn btn-primary", type: "button" }, ["Следующий вопрос →"]);
+        : el("button", { class: "btn btn-primary", type: "button" }, ["Следующий вопрос"]);
       next.addEventListener("click", async () => {
         if (answers[current] < 0) { toast("Выберите вариант ответа", true); return; }
         if (current < questions.length - 1) { current += 1; renderQuestion(); return; }
@@ -1081,52 +1110,109 @@
     renderQuestion();
   }
 
-  async function openProgressReportModal(competencyId, ev) {
-    const backdrop = el("div", { class: "modal-backdrop" });
-    const modal = el("div", { class: "modal" }, [
-      el("h3", { style: "margin-bottom:4px;" }, ["📌 " + ev.title]),
-      el("p", { style: "font-size:12.5px; color:var(--ink-faint); margin-bottom:14px;" }, ["Отчёт увидит ваш наставник и сможет оценить его."]),
+  function openProgressReportModal(competencyId, ev) {
+    const trigger = document.activeElement;
+    const modal = el("dialog", { class: "modal-card progress-report-dialog", "aria-labelledby": "progressReportTitle", "aria-describedby": "progressReportIntro" });
+    const close = el("button", { class: "icon-btn progress-report-close", type: "button", "aria-label": "Закрыть", autofocus: "" }, ["×"]);
+    const report = el("textarea", { id: "progressReportText", rows: "4", "aria-describedby": "progressReportHint", placeholder: "Что вы узнали и как примените это на уроках?" });
+    const rating = el("select", { id: "progressReportRating" });
+    [5, 4, 3, 2, 1].forEach(value => rating.appendChild(new Option(`${value} из 5`, value)));
+    const reviewLabel = el("span", {}, ["Проверить отчёт с ИИ"]);
+    const reviewBtn = el("button", { class: "btn btn-secondary", type: "button" }, [appIcon("sparkle", 16), reviewLabel]);
+    const reviewOut = el("div", { class: "progress-report-feedback", role: "status", hidden: "" });
+    const message = el("p", { class: "progress-report-error", role: "alert" });
+    const cancel = el("button", { class: "btn btn-ghost", type: "button" }, ["Отмена"]);
+    const save = el("button", { class: "btn btn-primary", type: "submit" }, ["Сохранить"]);
+    const form = el("form", { class: "progress-report-form" }, [
+      el("header", { class: "progress-report-header" }, [
+        el("span", { class: "progress-report-icon" }, [appIcon("fileText", 22)]),
+        el("div", {}, [el("p", { class: "progress-report-kicker" }, ["Отчёт по мероприятию"]), el("h3", { id: "progressReportTitle" }, [ev.title])]),
+        close,
+      ]),
+      el("p", { id: "progressReportIntro" }, ["Наставник увидит заполненный отчёт и сможет дать обратную связь."]),
+      el("div", { class: "field" }, [
+        el("label", { for: report.id }, ["Текст отчёта"]), report,
+        el("p", { id: "progressReportHint" }, ["Можно оставить поле пустым и сохранить мероприятие в работе."]),
+      ]),
+      el("div", { class: "progress-report-options" }, [
+        el("div", { class: "field" }, [el("label", { for: rating.id }, ["Полезность мероприятия"]), rating]),
+        reviewBtn,
+      ]),
+      reviewOut, message,
+      el("footer", { class: "modal-actions progress-report-actions" }, [cancel, save]),
     ]);
-    const report = document.createElement("textarea");
-    report.placeholder = "Что узнали нового? Что будете использовать в работе? (можно оставить пустым и заполнить позже)";
-    report.style.cssText = "width:100%; min-height:90px; padding:10px 14px; border-radius:12px; border:1.5px solid var(--border); font-family:var(--font-body); margin-bottom:10px;";
-    modal.appendChild(report);
-    const reviewBtn = el("button", { class: "btn btn-ghost btn-sm", style: "margin-bottom:10px;" }, ["🤖 Проверить отчёт с ИИ"]);
-    const reviewOut = el("p", { style: "font-size:12.5px; color:var(--purple-ink); margin-bottom:10px; display:none;" });
+    let progressId;
+    let saving = false;
+
+    function setSaving(pending) {
+      saving = pending;
+      for (const control of [close, cancel, save, report, rating]) control.disabled = pending;
+      save.textContent = pending ? "Сохраняем…" : "Сохранить";
+    }
+
+    close.addEventListener("click", () => modal.close());
+    cancel.addEventListener("click", () => modal.close());
+    modal.addEventListener("cancel", e => { if (saving) e.preventDefault(); });
+    modal.addEventListener("close", () => {
+      modal.remove();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    });
+
     reviewBtn.addEventListener("click", async () => {
-      if (!report.value.trim()) { toast("Сначала напишите черновик отчёта"); return; }
-      reviewBtn.disabled = true; reviewBtn.textContent = "Проверяю…";
-      const { feedback } = await API.reviewReport(report.value.trim());
-      reviewOut.textContent = "💡 " + feedback;
-      reviewOut.style.display = "block";
-      reviewBtn.disabled = false; reviewBtn.textContent = "🤖 Проверить отчёт с ИИ";
+      if (saving) return;
+      const text = report.value.trim();
+      if (!text) {
+        message.textContent = "Напишите черновик, чтобы проверить его с ИИ.";
+        report.focus();
+        return;
+      }
+      message.textContent = "";
+      reviewBtn.disabled = true;
+      reviewLabel.textContent = "Проверяем…";
+      reviewOut.hidden = true;
+      try {
+        const { feedback } = await API.reviewReport(text);
+        reviewOut.textContent = feedback;
+        reviewOut.hidden = false;
+      } catch {
+        message.textContent = "Не удалось проверить черновик. Попробуйте ещё раз или сохраните отчёт без проверки.";
+      } finally {
+        reviewBtn.disabled = false;
+        reviewLabel.textContent = "Проверить отчёт с ИИ";
+      }
     });
-    modal.appendChild(reviewBtn);
-    modal.appendChild(reviewOut);
-    modal.appendChild(el("label", { style: "font-size:12.5px; color:var(--ink-soft);" }, ["Оцените полезность (1-5)"]));
-    const rating = document.createElement("select");
-    [1, 2, 3, 4, 5].forEach(v => rating.appendChild(new Option(String(v), v, v === 5, v === 5)));
-    rating.style.cssText = "padding:8px 12px; border-radius:10px; border:1.5px solid var(--border); margin:6px 0 14px; display:block;";
-    modal.appendChild(rating);
-    const row = el("div", { style: "display:flex; gap:10px; justify-content:flex-end;" });
-    const cancel = el("button", { class: "btn btn-ghost btn-sm" }, ["Отмена"]);
-    const save = el("button", { class: "btn btn-primary btn-sm" }, ["Сохранить"]);
-    cancel.addEventListener("click", () => backdrop.remove());
-    save.addEventListener("click", async () => {
-      const item = await API.addProgress({ competencyId, eventTitle: ev.title, eventUrl: ev.url, weight: 1 });
-      if (report.value.trim()) await API.reportProgress(item.id, report.value.trim(), parseInt(rating.value, 10));
-      backdrop.remove();
-      toast("Сохранено — наставник увидит отчёт");
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (saving) return;
+      const text = report.value.trim();
+      const usefulnessRating = Number(rating.value);
+      message.textContent = "";
+      setSaving(true);
+      try {
+        if (!progressId) {
+          const item = await API.addProgress({ competencyId, eventTitle: ev.title, eventUrl: ev.url, weight: 1 });
+          progressId = item.id;
+        }
+        if (text) await API.reportProgress(progressId, text, usefulnessRating);
+        modal.close();
+        toast(text ? "Отчёт отправлен наставнику" : "Мероприятие сохранено в работе");
+      } catch (error) {
+        message.textContent = error.message || "Не удалось сохранить. Попробуйте ещё раз.";
+      } finally {
+        setSaving(false);
+      }
     });
-    row.appendChild(cancel); row.appendChild(save);
-    modal.appendChild(row);
-    backdrop.appendChild(modal);
-    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.remove(); });
-    document.body.appendChild(backdrop);
+
+    modal.appendChild(form);
+    document.body.appendChild(modal);
+    modal.showModal();
   }
 
-  function emptyState(emoji, title, desc, btnLabel, onClick) {
-    const es = el("div", { class: "card empty-state" }, [el("div", { class: "emoji" }, [emoji]), el("h3", {}, [title]), el("p", {}, [desc])]);
+  function emptyState(iconName, title, desc, btnLabel, onClick) {
+    const icon = /^[a-z][a-zA-Z]+$/.test(String(iconName)) ? appIcon(iconName, 30) : appIcon("compass", 30);
+    icon.classList.add("empty-state-ic");
+    const es = el("div", { class: "card empty-state" }, [icon, el("h3", {}, [title]), el("p", {}, [desc])]);
     if (btnLabel) { const btn = el("button", { class: "btn btn-primary" }, [btnLabel]); btn.addEventListener("click", onClick); es.appendChild(btn); }
     return es;
   }
@@ -1212,7 +1298,7 @@
     const chipRow = el("div", { class: "chip-row", style: "margin-bottom:18px;" });
     filters.forEach(f => {
       const comp = f === "all" ? null : API.competency(f);
-      const chip = el("button", { class: "chip" + (eventFilter === f ? " active" : "") }, [f === "all" ? "Все" : comp.icon + " " + comp.short]);
+      const chip = el("button", { class: "chip" + (eventFilter === f ? " active" : "") }, [f === "all" ? "Все" : comp.short]);
       chip.addEventListener("click", () => { eventFilter = f; renderMain(); });
       chipRow.appendChild(chip);
     });
@@ -1222,7 +1308,7 @@
     main.appendChild(el("div", { class: "event-results-meta", "aria-live": "polite" }, [
       list.length ? `Найдено: ${list.length}` : "По вашему запросу результатов нет",
     ]));
-    if (!list.length) { main.appendChild(emptyState("📅", "Ничего не найдено", "Измените запрос или выберите другую компетенцию.")); return; }
+    if (!list.length) { main.appendChild(emptyState("calendar", "Ничего не найдено", "Измените запрос или выберите другую компетенцию.")); return; }
     list.forEach(e => main.appendChild(eventCard(e, user)));
   }
 
@@ -1237,13 +1323,13 @@
       el("h4", {}, [e.title]),
       el("p", { class: "desc" }, [e.description]),
       el("div", { class: "event-meta" }, [
-        el("span", { class: "badge badge-" + comp.color }, [comp.icon + " " + comp.label]),
-        el("span", { class: "badge badge-purple" }, [e.type === "online" ? "🌐 Онлайн" : "📍 Очно"]),
+        el("span", { class: "badge badge-" + comp.color }, [comp.label]),
+        el("span", { class: "badge badge-purple" }, [e.type === "online" ? "Онлайн" : "Очно"]),
         el("span", {}, [e.time || ""]),
-        e.completed ? el("span", { class: "badge badge-green" }, ["✓ Пройдено"]) : null,
+        e.completed ? el("span", { class: "badge badge-green" }, ["Пройдено"]) : null,
       ]),
     ]);
-    if (e.url) body.appendChild(el("a", { href: e.url, target: "_blank", rel: "noopener", style: "font-size:12px; color:var(--purple-ink); font-weight:700; display:inline-block; margin-top:6px;" }, ["Открыть →"]));
+    if (e.url) body.appendChild(el("a", { href: e.url, target: "_blank", rel: "noopener", style: "font-size:12px; color:var(--purple-ink); font-weight:700; display:inline-block; margin-top:6px;" }, ["Открыть"]));
     card.appendChild(body);
     const actions = el("div", { class: "event-actions" });
     if (user.role === "user" || user.role === "mentor") {
@@ -1254,15 +1340,15 @@
       });
       actions.appendChild(btn);
       if (e.completed) {
-        const quizBtn = el("button", { class: "btn btn-primary btn-sm", style: "margin-left:8px;" }, ["🧠 Пройти тест"]);
+        const quizBtn = el("button", { class: "btn btn-primary btn-sm", style: "margin-left:8px;" }, ["Пройти тест"]);
         quizBtn.addEventListener("click", () => openQuizModal(e));
         actions.appendChild(quizBtn);
       }
     }
     if (user.role === "admin") {
-      const editBtn = el("button", { class: "btn btn-secondary btn-sm" }, ["✏️"]);
+      const editBtn = el("button", { class: "btn btn-secondary btn-sm" }, ["Переименовать"]);
       editBtn.addEventListener("click", () => openEventModal(e));
-      const delBtn = el("button", { class: "btn btn-danger btn-sm", style: "margin-left:8px;" }, ["🗑️"]);
+      const delBtn = el("button", { class: "btn btn-danger btn-sm", style: "margin-left:8px;" }, ["Удалить"]);
       delBtn.addEventListener("click", async () => { if (confirm("Удалить мероприятие?")) { await API.deleteEvent(e.id); renderMain(); } });
       actions.appendChild(editBtn); actions.appendChild(delBtn);
     }
@@ -1300,7 +1386,7 @@
     const region = fieldInput("Регион (или «Все регионы»)", existing?.region || "Все регионы");
     const url = fieldInput("Ссылка (необязательно)", existing?.url || "");
     const typeSel = fieldSelect("Формат", [["online", "Онлайн"], ["offline", "Очно"]], existing?.type || "online");
-    const areaSel = fieldSelect("Направление", API.COMPETENCIES.map(c => [c.id, c.icon + " " + c.label]), existing?.area || "subject");
+    const areaSel = fieldSelect("Направление", API.COMPETENCIES.map(c => [c.id, c.label]), existing?.area || "subject");
     [title, desc, date, time, region, url, typeSel, areaSel].forEach(f => card.appendChild(f.wrap));
     const btns = el("div", { style: "display:flex; gap:10px; margin-top:10px;" });
     const cancel = el("button", { class: "btn btn-secondary btn-block" }, ["Отмена"]);
@@ -1340,9 +1426,9 @@
 
   /* =========================== NOTES =========================== */
   async function renderNotes(main, user) {
-    topbar(main, "📝 Заметки", "Личные записи, рефлексия, наблюдения", [addBtn("+ Новая заметка", () => openNoteModal(null))]);
+    topbar(main, "Заметки", "Личные записи, рефлексия, наблюдения", [addBtn("+ Новая заметка", () => openNoteModal(null))]);
     const notes = await API.listNotes();
-    if (!notes.length) { main.appendChild(emptyState("📝", "Заметок пока нет", "Записывайте мысли после уроков и мероприятий.")); return; }
+    if (!notes.length) { main.appendChild(emptyState("note", "Заметок пока нет", "Записывайте мысли после уроков и мероприятий.")); return; }
     const grid = el("div", { class: "grid-2" });
     notes.forEach(n => {
       const catColor = { "Личное": "purple", "Урок": "green", "Наставничество": "magenta", "Мероприятие": "yellow", "Рефлексия": "purple", "Администрирование": "magenta" }[n.category] || "purple";
@@ -1391,7 +1477,7 @@
 
   /* =========================== MENTOR (for user role) =========================== */
   async function renderMentorView(main, user) {
-    topbar(main, "🤝 Мой наставник");
+    topbar(main, "Мой наставник");
     const mentor = user.mentorId ? await API.getUser(user.mentorId).catch(() => null) : null;
 
     if (mentor && user.mentorStatus === "pending") {
@@ -1405,7 +1491,7 @@
     }
 
     if (!mentor) {
-      main.appendChild(emptyState("🤝", "Наставник ещё не назначен", "Выберите наставника из списка ниже — он должен подтвердить пару."));
+      main.appendChild(emptyState("userCheck", "Наставник ещё не назначен", "Выберите наставника из списка ниже — он должен подтвердить пару."));
       const mentors = await API.listUsers("mentor");
       const list = el("div", { class: "grid-2", style: "margin-top:16px;" });
       mentors.forEach(m => {
@@ -1425,13 +1511,13 @@
   async function chatCard(otherUser) {
     const card = el("div", { class: "card", style: "margin-top:16px; padding:0; overflow:hidden;" });
     const head = el("div", { class: "chat-peer-head" }, [
-      el("div", {}, [el("div", { class: "card-title" }, ["💬 Чат с " + otherUser.fullName.split(" ")[0]]), el("div", { class: "chat-live-status" }, ["● Обновляется автоматически"])]),
+      el("div", {}, [el("div", { class: "card-title" }, ["Чат с " + otherUser.fullName.split(" ")[0]]), el("div", { class: "chat-live-status" }, ["● Обновляется автоматически"])]),
     ]);
-    const video = el("button", { class: "btn btn-secondary btn-sm", title: "Начать видеовстречу" }, ["🎥 Видеовстреча"]);
+    const video = el("button", { class: "btn btn-secondary btn-sm", title: "Начать видеовстречу" }, ["Видеовстреча"]);
     video.addEventListener("click", () => {
       const backdrop = el("div", { class: "modal-backdrop" });
       const dialog = el("div", { class: "modal-card video-provider-dialog" }, [
-        el("div", { class: "video-dialog-icon" }, ["🎥"]),
+        el("div", { class: "video-dialog-icon" }, [appIcon("video", 22)]),
         el("h3", {}, ["Начать видеовстречу"]),
         el("p", { class: "muted" }, ["Основной вариант работает в России. Резервный канал создаёт готовую общую комнату автоматически."]),
       ]);
@@ -1484,7 +1570,7 @@
         const bubble = el("div", { class: "msg-bubble" }, [m.text]);
         if (m.attachment) {
           const fileBtn = el("button", { class: "message-file", title: "Скачать файл" }, [
-            el("span", { class: "message-file-icon" }, ["📎"]),
+            el("span", { class: "message-file-icon" }, [appIcon("paperclip", 16)]),
             el("span", {}, [el("b", {}, [m.attachment.name]), el("small", {}, [formatFileSize(m.attachment.size)])]),
           ]);
           fileBtn.addEventListener("click", () => API.downloadFile(m.attachment.id, m.attachment.name).catch(apiErr));
@@ -1505,7 +1591,7 @@
     const bar = el("div", { class: "peer-chat-bar" });
     const input = el("input", { type: "text", placeholder: "Написать сообщение…" });
     const fileInput = el("input", { type: "file", class: "hidden", accept: "image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt" });
-    const attach = el("button", { class: "icon-btn", title: "Прикрепить файл", "aria-label": "Прикрепить файл" }, ["📎"]);
+    const attach = el("button", { class: "icon-btn", title: "Прикрепить файл", "aria-label": "Прикрепить файл" }, [appIcon("paperclip", 18)]);
     const send = el("button", { class: "btn btn-primary btn-sm" }, ["Отправить"]);
     let attachment = null;
     attach.addEventListener("click", () => fileInput.click());
@@ -1516,7 +1602,7 @@
       try {
         const data = await readFileData(file);
         attachment = { name: file.name, type: file.type || "application/octet-stream", size: file.size, data };
-        selected.textContent = `📎 ${file.name} · ${formatFileSize(file.size)} · нажмите, чтобы убрать`;
+        selected.textContent = `${file.name} · ${formatFileSize(file.size)} · нажмите, чтобы убрать`;
         selected.classList.remove("hidden");
       } catch (e) { apiErr(e); }
     });
@@ -1570,7 +1656,7 @@
       const m = await API.getUser(currentSub).catch(() => null);
       if (m) return renderMenteeDetail(main, m);
     }
-    topbar(main, "🎓 Мои педагоги", `${mentees.length} подопечных`);
+    topbar(main, "Мои педагоги", `${mentees.length} подопечных`);
 
     const reports = await API.menteeReports();
     const reviewSection = el("section", { class: "mentor-review-section" }, [
@@ -1596,7 +1682,7 @@
     });
     main.appendChild(reviewSection);
 
-    if (!mentees.length) { main.appendChild(emptyState("🎓", "Пока нет подопечных", "Педагоги появятся здесь после подтверждения заявки на наставничество.")); return; }
+    if (!mentees.length) { main.appendChild(emptyState("graduation", "Пока нет подопечных", "Педагоги появятся здесь после подтверждения заявки на наставничество.")); return; }
     const grid = el("div", { class: "grid-2" });
     mentees.forEach(m => {
       const card = el("div", { class: "card", style: "cursor:pointer;" }, [el("div", { style: "display:flex; gap:12px; align-items:center; margin-bottom:12px;" }, [avatarNode(m), el("div", {}, [el("b", {}, [m.fullName]), el("div", { style: "font-size:12px; color:var(--ink-faint);" }, [m.subject + " · этап " + m.currentStage + "/6"])])])]);
@@ -1609,15 +1695,15 @@
   }
 
   async function renderMenteeDetail(main, m) {
-    const back = el("button", { class: "btn btn-ghost btn-sm", style: "margin-bottom:12px;" }, ["← Все педагоги"]);
+    const back = el("button", { class: "btn btn-ghost btn-sm", style: "margin-bottom:12px;" }, ["Все педагоги"]);
     back.addEventListener("click", () => go("mentees"));
     main.appendChild(back);
     topbar(main, m.fullName, `${m.subject} · стаж ${m.yearsExperience} лет · этап ${m.currentStage}/6 · ${m.region || "без региона"}`);
     if (API.hasScores(m)) {
-      const card = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["📊 Компетенции"])]);
+      const card = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Компетенции"])]);
       API.COMPETENCIES.forEach(c => card.appendChild(miniScoreRow(c, m.scores[c.id])));
       main.appendChild(card);
-    } else main.appendChild(emptyState("📊", "Диагностика ещё не пройдена", "Педагог пока не завершил обязательный стартовый диалог."));
+    } else main.appendChild(emptyState("chart", "Диагностика ещё не пройдена", "Педагог пока не завершил обязательный стартовый диалог."));
     if (API.hasScores(m)) await renderMentorRoadmapEditor(main, m);
     main.appendChild(await chatCard(m));
   }
@@ -1660,7 +1746,7 @@
     form.appendChild(priorities);
     const addEventBar = el("div", { class: "add-event-bar" }, [el("span", {}, ["Добавить мероприятие в план"])]);
     const addCompetency = document.createElement("select");
-    API.COMPETENCIES.forEach((comp) => addCompetency.appendChild(new Option(`${comp.icon} ${comp.label}`, comp.id)));
+    API.COMPETENCIES.forEach((comp) => addCompetency.appendChild(new Option(comp.label, comp.id)));
     const addEvent = el("button", { class: "btn btn-secondary btn-sm", type: "button" }, ["+ Добавить мероприятие"]);
     addEvent.addEventListener("click", () => {
       let block = $(`.roadmap-edit-block[data-competency="${addCompetency.value}"]`, priorities);
@@ -1696,7 +1782,7 @@
   function mentorPriorityEditor(priority) {
     const comp = API.competency(priority.competency) || { icon: "•", label: priority.competency };
     const block = el("div", { class: "roadmap-edit-block", "data-competency": priority.competency, "data-score": priority.score || 0 }, [
-      el("div", { class: "roadmap-edit-title" }, [el("span", {}, [`${comp.icon} ${comp.label}`]), el("b", {}, [`${priority.score || "—"}/5`])])
+      el("div", { class: "roadmap-edit-title" }, [el("span", {}, [comp.label]), el("b", {}, [`${priority.score || "—"}/5`])])
     ]);
     const events = el("div", { class: "roadmap-edit-events" });
     (priority.events || []).forEach((event) => events.appendChild(mentorEventEditor(event)));
@@ -1739,10 +1825,10 @@
       if (g) return renderGroupDetail(main, user, g);
     }
     const groups = await API.listGroups();
-    topbar(main, "👨‍👩‍👧‍👦 Группы", `${groups.length} групп`, [
+    topbar(main, "Группы", `${groups.length} групп`, [
       (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["+ Новая группа"]); b.addEventListener("click", () => openCreateGroupModal()); return b; })(),
     ]);
-    if (!groups.length) { main.appendChild(emptyState("👨‍👩‍👧‍👦", "Групп пока нет", "Объедините подопечных в группу, чтобы выдавать им задания и тесты сразу всем.")); return; }
+    if (!groups.length) { main.appendChild(emptyState("users", "Групп пока нет", "Объедините подопечных в группу, чтобы выдавать им задания и тесты сразу всем.")); return; }
     const grid = el("div", { class: "grid-2" });
     groups.forEach(g => {
       const card = el("div", { class: "card", style: "cursor:pointer;" }, [
@@ -1764,7 +1850,7 @@
     const desc = document.createElement("textarea");
     desc.placeholder = "Описание (необязательно)";
     desc.style.cssText = "width:100%; min-height:70px; padding:10px 14px; border-radius:12px; border:1.5px solid var(--border); margin-bottom:14px;";
-    const modal = el("div", { class: "modal" }, [el("h3", { style: "margin-bottom:12px;" }, ["Новая группа"]), name, desc]);
+    const modal = el("div", { class: "modal-card" }, [el("h3", { style: "margin-bottom:12px;" }, ["Новая группа"]), name, desc]);
     const row = el("div", { style: "display:flex; gap:10px; justify-content:flex-end;" });
     const cancel = el("button", { class: "btn btn-ghost btn-sm" }, ["Отмена"]);
     const save = el("button", { class: "btn btn-primary btn-sm" }, ["Создать"]);
@@ -1783,8 +1869,8 @@
   }
 
   async function renderGroupDetail(main, user, g) {
-    topbar(main, "👨‍👩‍👧‍👦 " + g.group.name, g.group.description, [
-      (() => { const b = el("button", { class: "btn btn-ghost btn-sm" }, ["← Назад"]); b.addEventListener("click", () => go("groups")); return b; })(),
+    topbar(main, g.group.name, g.group.description, [
+      (() => { const b = el("button", { class: "btn btn-ghost btn-sm" }, ["Назад"]); b.addEventListener("click", () => go("groups")); return b; })(),
     ]);
     const mentees = await API.listUsers("user");
     const memberIds = new Set(g.members.map(m => m.id));
@@ -1825,10 +1911,10 @@
       if (t) return renderTestBuilder(main, t);
     }
     const tests = await API.listTests();
-    topbar(main, "🧩 Конструктор тестов", `${tests.length} тестов`, [
+    topbar(main, "Конструктор тестов", `${tests.length} тестов`, [
       (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["+ Новый тест"]); b.addEventListener("click", () => go("tests", "new")); return b; })(),
     ]);
-    if (!tests.length) { main.appendChild(emptyState("🧩", "Тестов пока нет", "Соберите тест из вопросов с вариантами ответа — потом назначите его как задание.")); return; }
+    if (!tests.length) { main.appendChild(emptyState("clipboard", "Тестов пока нет", "Соберите тест из вопросов с вариантами ответа — потом назначите его как задание.")); return; }
     tests.forEach(t => {
       const card = el("div", { class: "card" }, [
         el("div", { style: "display:flex; justify-content:space-between; align-items:center;" }, [
@@ -1846,8 +1932,8 @@
   }
 
   function renderTestBuilder(main, existing) {
-    topbar(main, existing ? "✏️ Изменить тест" : "🧩 Новый тест", "", [
-      (() => { const b = el("button", { class: "btn btn-ghost btn-sm" }, ["← Назад"]); b.addEventListener("click", () => go("tests")); return b; })(),
+    topbar(main, existing ? "Изменить тест" : "Новый тест", "", [
+      (() => { const b = el("button", { class: "btn btn-ghost btn-sm" }, ["Назад"]); b.addEventListener("click", () => go("tests")); return b; })(),
     ]);
     const title = document.createElement("input");
     title.placeholder = "Название теста"; title.value = existing?.title || "";
@@ -1917,8 +2003,8 @@
   /* =========================== ЗАДАНИЯ (наставник создаёт/оценивает, педагог сдаёт) =========================== */
   function statusLabel(status, score, total) {
     if (status === "assigned") return "⏳ Не сдано";
-    if (status === "submitted") return "📤 На проверке";
-    if (status === "graded") return `✅ Оценено${score != null ? `: ${score}/${total}` : ""}`;
+    if (status === "submitted") return "На проверке";
+    if (status === "graded") return `Оценено${score != null ? `: ${score}/${total}` : ""}`;
     return "";
   }
 
@@ -1934,16 +2020,16 @@
       b.addEventListener("click", () => openCreateAssignmentModal());
       actions.push(b);
     }
-    topbar(main, "📮 Задания", `${list.length}`, actions);
+    topbar(main, "Задания", `${list.length}`, actions);
     if (!list.length) {
-      main.appendChild(emptyState("📮", "Заданий пока нет", user.role === "mentor" ? "Создайте задание или тест и назначьте группе или отдельным педагогам." : "Наставник ещё не назначил вам заданий."));
+      main.appendChild(emptyState("inbox", "Заданий пока нет", user.role === "mentor" ? "Создайте задание или тест и назначьте группе или отдельным педагогам." : "Наставник ещё не назначил вам заданий."));
       return;
     }
     list.forEach(a => {
       const card = el("div", { class: "card", style: "cursor:pointer;" }, [
         el("div", { style: "display:flex; justify-content:space-between; align-items:center;" }, [
           el("b", {}, [a.title]),
-          el("span", { class: "chip", style: "cursor:default;" }, [a.testId ? "🧩 Тест" : "📝 Задание"]),
+          el("span", { class: "chip", style: "cursor:default;" }, [a.testId ? "Тест" : "Задание"]),
         ]),
         el("p", { style: "font-size:12.5px; color:var(--ink-faint); margin-top:6px;" }, [
           user.role === "mentor" ? `Сдали: ${a.submittedCount}/${a.targetCount}` : statusLabel(a.myStatus, a.myScore, a.myTotal),
@@ -1957,7 +2043,7 @@
   async function openCreateAssignmentModal() {
     const [tests, groups, mentees] = await Promise.all([API.listTests(), API.listGroups(), API.listUsers("user")]);
     const backdrop = el("div", { class: "modal-backdrop" });
-    const modal = el("div", { class: "modal" }, [el("h3", { style: "margin-bottom:12px;" }, ["Новое задание"])]);
+    const modal = el("div", { class: "modal-card" }, [el("h3", { style: "margin-bottom:12px;" }, ["Новое задание"])]);
     const title = document.createElement("input");
     title.placeholder = "Название"; title.style.cssText = "width:100%; padding:10px 14px; border-radius:12px; border:1.5px solid var(--border); margin-bottom:10px;";
     const desc = document.createElement("textarea");
@@ -1990,7 +2076,7 @@
     });
     modal.appendChild(menteeBox);
 
-    modal.appendChild(el("label", { style: "font-size:12px; color:var(--ink-soft);" }, ["🪙 Награда в монетах"]));
+    modal.appendChild(el("label", { style: "font-size:12px; color:var(--ink-soft);" }, ["Награда в монетах"]));
     const coins = document.createElement("input");
     coins.type = "number"; coins.value = "10"; coins.style.cssText = "width:100%; padding:8px 12px; border-radius:10px; border:1.5px solid var(--border); margin:6px 0 14px;";
     modal.appendChild(coins);
@@ -2018,8 +2104,8 @@
 
   async function renderAssignmentDetail(main, user, data) {
     const a = data.assignment;
-    topbar(main, "📮 " + a.title, a.description, [
-      (() => { const b = el("button", { class: "btn btn-ghost btn-sm" }, ["← Назад"]); b.addEventListener("click", () => go("assignments")); return b; })(),
+    topbar(main, a.title, a.description, [
+      (() => { const b = el("button", { class: "btn btn-ghost btn-sm" }, ["Назад"]); b.addEventListener("click", () => go("assignments")); return b; })(),
     ]);
 
     if (user.role === "mentor") {
@@ -2041,7 +2127,7 @@
           gradeBtn.addEventListener("click", async () => { await API.gradeAssignment(a.id, t.userId, parseInt(scoreInput.value, 10) || 0, parseInt(totalInput.value, 10) || 10, fb.value); renderMain(); });
           row.appendChild(scoreInput); row.appendChild(totalInput); row.appendChild(fb); row.appendChild(gradeBtn);
         }
-        if (t.mentorFeedback) row.appendChild(el("p", { style: "font-size:12px; color:var(--purple-ink); margin-top:6px;" }, ["💬 " + t.mentorFeedback]));
+        if (t.mentorFeedback) row.appendChild(el("p", { style: "font-size:12px; color:var(--purple-ink); margin-top:6px;" }, [t.mentorFeedback]));
         card.appendChild(row);
       });
       main.appendChild(card);
@@ -2053,7 +2139,7 @@
       main.appendChild(el("div", { class: "card" }, [
         el("div", { class: "chip", style: "cursor:default; margin-bottom:10px;" }, [statusLabel(mt.status, mt.score, mt.total)]),
         mt.answerText ? el("p", { style: "font-size:13.5px; color:var(--ink-soft);" }, [mt.answerText]) : null,
-        mt.mentorFeedback ? el("p", { style: "font-size:12.5px; color:var(--purple-ink); margin-top:8px;" }, ["💬 " + mt.mentorFeedback]) : null,
+        mt.mentorFeedback ? el("p", { style: "font-size:12.5px; color:var(--purple-ink); margin-top:8px;" }, [mt.mentorFeedback]) : null,
       ]));
       return;
     }
@@ -2101,7 +2187,7 @@
       const u = await API.getUser(currentSub).catch(() => null);
       if (u) return renderUserDetail(main, u);
     }
-    topbar(main, "👥 Педагоги и наставники");
+    topbar(main, "Педагоги и наставники");
     const chipRow = el("div", { class: "chip-row", style: "margin-bottom:18px;" });
     [["user", "Педагоги"], ["mentor", "Наставники"], ["admin", "Администраторы"]].forEach(([v, l]) => {
       const chip = el("button", { class: "chip" + (userRoleFilter === v ? " active" : "") }, [l]);
@@ -2111,7 +2197,7 @@
     main.appendChild(chipRow);
 
     const list = await API.listUsers(userRoleFilter);
-    if (!list.length) { main.appendChild(emptyState("👥", "Никого нет", "Пока в этой категории нет пользователей.")); return; }
+    if (!list.length) { main.appendChild(emptyState("users", "Никого нет", "Пока в этой категории нет пользователей.")); return; }
     for (const u of list) {
       const row = el("div", { class: "card", style: "display:flex; align-items:center; gap:14px; cursor:pointer;" });
       row.appendChild(avatarNode(u));
@@ -2133,7 +2219,7 @@
     topbar(main, u.fullName, `${API.roleLabel(u.role)} · ${u.subject} · ${u.email} · ${u.region || "без региона"}`);
 
     if (u.role !== "admin") {
-      const approvalCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["✅ Подтверждение профиля"])]);
+      const approvalCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Подтверждение профиля"])]);
       approvalCard.appendChild(el("p", { style: "font-size:13px; color:var(--ink-soft); margin-bottom:10px;" }, [u.approvedByAdmin ? "Профиль подтверждён администрацией." : "Профиль ожидает подтверждения администрацией."]));
       const approvalBtn = el("button", { class: "btn " + (u.approvedByAdmin ? "btn-ghost" : "btn-primary") + " btn-sm" }, [u.approvedByAdmin ? "Снять подтверждение" : "Подтвердить профиль"]);
       approvalBtn.addEventListener("click", async () => { await API.setApproval(u.id, !u.approvedByAdmin); toast("Статус профиля обновлён"); renderMain(); });
@@ -2157,7 +2243,7 @@
     main.appendChild(accessCard);
 
     if (u.role === "user") {
-      const mentorCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["🤝 Наставник"])]);
+      const mentorCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Наставник"])]);
       const sel = document.createElement("select");
       sel.appendChild(new Option("— не назначен —", ""));
       const mentors = await API.listUsers("mentor");
@@ -2168,12 +2254,12 @@
       mentorCard.appendChild(sel); mentorCard.appendChild(saveBtn);
       main.appendChild(mentorCard);
       if (API.hasScores(u)) {
-        const compCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["📊 Компетенции"])]);
+        const compCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Компетенции"])]);
         API.COMPETENCIES.forEach(c => compCard.appendChild(miniScoreRow(c, u.scores[c.id])));
         main.appendChild(compCard);
       }
     }
-    const delCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["⚠️ Опасная зона"]), el("p", { style: "font-size:13px; color:var(--ink-soft); margin-bottom:12px;" }, ["Удаление аккаунта необратимо."])]);
+    const delCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Опасная зона"]), el("p", { style: "font-size:13px; color:var(--ink-soft); margin-bottom:12px;" }, ["Удаление аккаунта необратимо."])]);
     const delBtn = el("button", { class: "btn btn-danger btn-sm" }, ["Удалить пользователя"]);
     delBtn.addEventListener("click", async () => { if (confirm("Удалить " + u.fullName + "?")) { await API.deleteUser(u.id); go("users"); toast("Пользователь удалён"); } });
     delCard.appendChild(delBtn);
@@ -2189,7 +2275,7 @@
     topbar(main, "Организации и дизайн", "Управление доступом, процессами и фирменным интерфейсом", [create]);
     const organizations = await API.listOrganizations();
     if (!organizations.length) {
-      main.appendChild(emptyState("🏫", "Организаций пока нет", "Добавьте первую образовательную организацию."));
+      main.appendChild(emptyState("building", "Организаций пока нет", "Добавьте первую образовательную организацию."));
       return;
     }
     if (!selectedOrganizationId || !organizations.some((item) => item.id === selectedOrganizationId)) selectedOrganizationId = organizations[0].id;
@@ -2297,7 +2383,7 @@
     if (user.role !== "admin") return;
     topbar(main, "Журнал действий", "Изменения данных и административные операции");
     const items = await API.listActivity(150);
-    if (!items.length) return main.appendChild(emptyState("🧾", "Действий пока нет", "Журнал заполнится после изменений в системе."));
+    if (!items.length) return main.appendChild(emptyState("activity", "Действий пока нет", "Журнал заполнится после изменений в системе."));
     const table = el("div", { class: "data-table activity-table" }, [
       el("div", { class: "data-table-head" }, ["Пользователь", "Операция", "Раздел", "Статус", "Время"].map((value) => el("span", {}, [value]))),
     ]);
@@ -2313,17 +2399,17 @@
 
   /* =========================== PORTFOLIO =========================== */
   async function renderPortfolio(main, user) {
-    if (user.role !== "user") { main.appendChild(emptyState("🎓", "Портфолио педагога", "Откройте профиль конкретного подопечного, чтобы посмотреть его результаты.")); return; }
-    const pdfBtn = el("button", { class: "btn btn-primary btn-sm" }, ["⬇ PDF"]);
+    if (user.role !== "user") { main.appendChild(emptyState("graduation", "Портфолио педагога", "Откройте профиль конкретного подопечного, чтобы посмотреть его результаты.")); return; }
+    const pdfBtn = el("button", { class: "btn btn-primary btn-sm" }, ["Скачать PDF"]);
     pdfBtn.addEventListener("click", async () => {
       pdfBtn.disabled = true; pdfBtn.textContent = "Собираю PDF…";
       try { await API.downloadPortfolioPdf(); toast("PDF-портфолио готово"); }
       catch (e) { apiErr(e); }
-      finally { pdfBtn.disabled = false; pdfBtn.textContent = "⬇ PDF"; }
+      finally { pdfBtn.disabled = false; pdfBtn.textContent = "Скачать PDF"; }
     });
     const addBtn = el("button", { class: "btn btn-secondary btn-sm" }, ["+ Достижение"]);
     addBtn.addEventListener("click", openPortfolioItemModal);
-    topbar(main, "🎓 Профессиональное портфолио", "Профиль компетенций, подтверждённые результаты и рефлексия", [addBtn, pdfBtn]);
+    topbar(main, "Профессиональное портфолио", "Профиль компетенций, подтверждённые результаты и рефлексия", [addBtn, pdfBtn]);
 
     const portfolio = await API.getPortfolio();
     const portfolioIdentity = el("div", { class: "portfolio-identity" }, [
@@ -2358,7 +2444,7 @@
     overview.appendChild(summary); overview.appendChild(scores); main.appendChild(overview);
 
     const evidence = el("div", { class: "portfolio-section" }, [el("div", { class: "section-inline-head" }, [el("div", {}, [el("h3", {}, ["Подтверждённые достижения"]), el("p", {}, ["Добавляйте сертификаты, разработки, публикации и результаты учеников."])])])]);
-    if (!portfolio.evidence.items.length) evidence.appendChild(emptyState("📁", "Пока пусто", "Добавьте первое достижение — оно войдёт в PDF."));
+    if (!portfolio.evidence.items.length) evidence.appendChild(emptyState("fileText", "Пока пусто", "Добавьте первое достижение — оно войдёт в PDF."));
     portfolio.evidence.items.forEach((item) => {
       const row = el("article", { class: "portfolio-item" }, [
         el("div", { class: "portfolio-item-mark" }, [item.category === "publication" ? "П" : item.category === "certificate" ? "С" : item.category === "project" ? "ПР" : "Д"]),
@@ -2415,9 +2501,9 @@
 
   /* =========================== FILES =========================== */
   async function renderFiles(main) {
-    topbar(main, "📎 Файлы", "Документы и материалы, отправленные в чатах");
+    topbar(main, "Файлы", "Документы и материалы, отправленные в чатах");
     const files = await API.listFiles();
-    if (!files.length) { main.appendChild(emptyState("📎", "Файлов пока нет", "Откройте чат с наставником или педагогом и прикрепите файл к сообщению.")); return; }
+    if (!files.length) { main.appendChild(emptyState("paperclip", "Файлов пока нет", "Откройте чат с наставником или педагогом и прикрепите файл к сообщению.")); return; }
     const list = el("div", { class: "file-list" });
     files.forEach((file) => {
       const row = el("div", { class: "file-row" }, [
@@ -2433,9 +2519,9 @@
 
   /* =========================== REPORTS =========================== */
   async function renderReports(main) {
-    const csv = el("button", { class: "btn btn-secondary btn-sm" }, ["⬇ CSV"]);
+    const csv = el("button", { class: "btn btn-secondary btn-sm" }, ["Скачать CSV"]);
     csv.addEventListener("click", () => API.downloadReportCsv().catch(apiErr));
-    topbar(main, "📊 Отчёты", "Актуальная сводка по данным платформы", [csv]);
+    topbar(main, "Отчёты", "Актуальная сводка по данным платформы", [csv]);
     const report = await API.getReport();
     const colors = ["purple", "magenta", "yellow", "green", "purple", "magenta"];
     const stats = el("div", { class: "grid-3 report-stats" });
@@ -2465,14 +2551,14 @@
       desktop.addEventListener("click", async () => { const result = await Notification.requestPermission(); toast(result === "granted" ? "Системные уведомления включены" : "Разрешение не выдано", result !== "granted"); });
       actions.push(desktop);
     }
-    topbar(main, "🔔 Уведомления", "Сообщения, задания, отчёты и видеовстречи", actions);
+    topbar(main, "Уведомления", "Сообщения, задания, отчёты и видеовстречи", actions);
     const data = await API.getNotifications();
     lastUnreadCount = data.unread || 0;
-    if (!data.notifications.length) { main.appendChild(emptyState("🔔", "Всё спокойно", "Здесь появятся новые сообщения, задания и приглашения.")); return; }
+    if (!data.notifications.length) { main.appendChild(emptyState("bell", "Всё спокойно", "Здесь появятся новые сообщения, задания и приглашения.")); return; }
     const list = el("div", { class: "notification-list" });
     data.notifications.forEach((notification) => {
       const row = el("button", { class: "notification-row" + (notification.read ? "" : " unread") }, [
-        el("span", { class: "notification-icon" }, [({ message: "💬", file: "📎", video: "🎥", assignment: "📮", report: "📝", mentor: "🤝" })[notification.type] || "🔔"]),
+        el("span", { class: "notification-icon" }, [appIcon(({ message: "users", file: "paperclip", video: "video", assignment: "inbox", report: "note", mentor: "userCheck" })[notification.type] || "bell", 17)]),
         el("span", { class: "notification-copy" }, [el("b", {}, [notification.title]), el("span", {}, [notification.body]), el("small", {}, [formatDate(notification.createdAt)])]),
         el("span", { class: "notification-arrow" }, ["→"]),
       ]);
@@ -2496,7 +2582,7 @@
 
   /* =========================== PROFILE =========================== */
   async function renderProfile(main, user) {
-    topbar(main, "⚙️ Профиль");
+    topbar(main, "Профиль");
     const card = el("div", { class: "card" }, [el("div", { style: "display:flex; align-items:center; gap:14px; margin-bottom:18px;" }, [avatarNode(user, "lg"), el("div", {}, [el("h3", { style: "font-size:18px;" }, [user.fullName]), el("p", { style: "color:var(--ink-soft); font-size:13px;" }, [API.roleLabel(user.role) + " · " + user.email])])])]);
     const photoControls = el("div", { class: "profile-photo-actions" });
     const photoInput = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", class: "visually-hidden" });
@@ -2536,7 +2622,7 @@
 
     if (user.role === "user" && API.hasScores(user)) {
       const pCard = el("div", { class: "card", style: "margin-top:18px;" }, [
-        el("div", { class: "card-title" }, ["🎓 Профессиональное портфолио"]),
+        el("div", { class: "card-title" }, ["Профессиональное портфолио"]),
         el("p", { style: "font-size:13.5px; color:var(--ink-soft); margin-bottom:12px;" }, ["Расширенный профиль, достижения, мероприятия, отчёты и экспорт готового документа в PDF."]),
       ]);
       const openBtn = el("button", { class: "btn btn-primary btn-sm" }, ["Открыть портфолио"]);

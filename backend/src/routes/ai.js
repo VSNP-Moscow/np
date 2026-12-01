@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import rateLimit from "express-rate-limit";
 import { query, mapUser } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -19,11 +20,49 @@ const aiLimiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true,
 router.use(aiLimiter);
 
 const roadmapLimiter = rateLimit({ windowMs: 60_000, max: 6, standardHeaders: true, legacyHeaders: false, message: { error: "Слишком много запросов на построение карты — подождите минуту." } });
+const roadmapJobs = new Map();
+const runningByPedagogue = new Map();
+
+// Готовые ответы офлайн-справочника не должны попадать в контекст модели:
+// она повторяет их вместо ответа на новый вопрос пользователя.
+const CANNED_REPLY_PREFIXES = ["🔍 Анализ дефицитов:", "Подсказка из встроенного справочника", "ИИ временно недоступен", "Чтобы найти актуальные мероприятия"];
+
+function enqueueRoadmap(res, ownerId, pedagogueId, task) {
+  const active = runningByPedagogue.get(pedagogueId);
+  if (active) {
+    if (active.ownerId !== ownerId) return res.status(409).json({ error: "Поиск для этого педагога уже идёт." });
+    return res.status(202).json({ jobId: active.id });
+  }
+  if (runningByPedagogue.size >= 12) return res.status(503).json({ error: "Сейчас идут другие поиски. Попробуйте чуть позже." });
+
+  const job = { id: randomUUID(), ownerId, status: "running" };
+  roadmapJobs.set(job.id, job);
+  runningByPedagogue.set(pedagogueId, job);
+  void Promise.resolve().then(task).then(result => {
+    job.result = result;
+    job.status = "complete";
+  }).catch(error => {
+    job.status = "failed";
+    console.error("[roadmap generation]", error.message);
+  }).finally(() => {
+    runningByPedagogue.delete(pedagogueId);
+    setTimeout(() => roadmapJobs.delete(job.id), 5 * 60_000).unref();
+  });
+  return res.status(202).json({ jobId: job.id });
+}
+
+router.get("/roadmap/generation/:id", requireAuth, (req, res) => {
+  const job = roadmapJobs.get(req.params.id);
+  if (!job || job.ownerId !== req.user.id) return res.status(404).json({ error: "Запрос не найден. Обновите карту или запустите поиск повторно." });
+  if (job.status === "failed") return res.status(500).json({ error: "Не удалось построить карту. Попробуйте ещё раз." });
+  res.json({ status: job.status, ...job.result });
+});
 
 async function saveChatRow(userId, msg) {
-  await query("INSERT INTO ai_chats (user_id, role, text, chips, action) VALUES ($1,$2,$3,$4,$5)", [
+  const { rows } = await query("INSERT INTO ai_chats (user_id, role, text, chips, action) VALUES ($1,$2,$3,$4,$5) RETURNING id", [
     userId, msg.role, msg.text, msg.chips ? JSON.stringify(msg.chips) : null, msg.action || null,
   ]);
+  return rows[0].id;
 }
 function mapChatRow(r) {
   return { role: r.role, text: r.text, chips: r.chips || undefined, action: r.action || undefined };
@@ -52,7 +91,7 @@ router.post("/diagnostic/reply", requireAuth, async (req, res) => {
   for (const m of newMsgs) await saveChatRow(req.user.id, m);
   const diagnosticActive = await isDiagnosticActive(req.user.id);
   let roadmap = null;
-  if (!diagnosticActive) {
+  if (!diagnosticActive && req.body?.background !== true) {
     const { rows } = await query("SELECT * FROM users WHERE id = $1", [req.user.id]);
     roadmap = await generateRoadmap(mapUser(rows[0])).catch((error) => {
       console.error("[diagnostic] automatic roadmap draft failed:", error.message || error);
@@ -66,9 +105,10 @@ router.post("/diagnostic/reply", requireAuth, async (req, res) => {
 router.post("/chat", requireAuth, async (req, res) => {
   const text = (req.body?.text || "").trim();
   if (!text) return res.status(400).json({ error: "Пустое сообщение" });
-  await saveChatRow(req.user.id, { role: "user", text });
-  const { rows } = await query("SELECT role, text FROM ai_chats WHERE user_id = $1 ORDER BY id ASC", [req.user.id]);
-  const replyText = await assistantReply(req.user, text, rows);
+  const id = await saveChatRow(req.user.id, { role: "user", text });
+  const { rows } = await query("SELECT role, text FROM ai_chats WHERE user_id = $1 AND id < $2 ORDER BY id DESC LIMIT 8", [req.user.id, id]);
+  const history = rows.reverse().filter(m => m.role !== "ai" || !CANNED_REPLY_PREFIXES.some(p => (m.text || "").startsWith(p)));
+  const replyText = await assistantReply(req.user, text, history);
   const aiMsg = { role: "ai", text: replyText };
   await saveChatRow(req.user.id, aiMsg);
   res.json({ messages: [aiMsg] });
@@ -83,13 +123,19 @@ router.post("/roadmap/generate", requireAuth, roadmapLimiter, async (req, res) =
   if (req.user.role !== "user") return res.status(403).json({ error: "Для наставника обновление ИИ доступно в карточке педагога" });
   const region = (req.body?.region || req.user.region || "").trim();
   if (!region) return res.status(400).json({ error: "Укажите регион в профиле или в запросе" });
-  if (region !== req.user.region) { await query("UPDATE users SET region = $1 WHERE id = $2", [region, req.user.id]); req.user.region = region; }
-  try {
-    const rm = await generateRoadmap(req.user);
+  if (!Object.values(req.user.scores || {}).some(v => v > 0)) return res.status(400).json({ error: "Сначала пройдите диагностику с ИИ-наставником" });
+  const generate = async (searchTimeout) => {
+    if (region !== req.user.region) await query("UPDATE users SET region = $1 WHERE id = $2", [region, req.user.id]);
+    const roadmap = await generateRoadmap({ ...req.user, region }, { searchTimeout });
     if (req.user.mentorId) {
-      await createNotification(req.user.mentorId, "roadmap", "Новые мероприятия ждут согласования", `${req.user.fullName} запустил поиск мероприятий в интернете. Проверьте предложение и опубликуйте подходящие варианты.`, `#/mentees/${req.user.id}`);
+      await createNotification(req.user.mentorId, "roadmap", "Новая редакция карты ждёт согласования", `${req.user.fullName}: проверьте предложение и опубликуйте подходящие варианты.`, `#/mentees/${req.user.id}`)
+        .catch(error => console.error("[roadmap notification]", error.message));
     }
-    res.json({ roadmap: rm });
+    return { roadmap };
+  };
+  if (req.body?.background === true) return enqueueRoadmap(res, req.user.id, req.user.id, () => generate(75000));
+  try {
+    res.json(await generate());
   } catch (e) {
     if (e.code === "NO_SCORES") return res.status(400).json({ error: "Сначала пройдите диагностику с ИИ-наставником" });
     res.status(500).json({ error: "Не удалось построить карту: " + e.message });
@@ -138,9 +184,15 @@ router.post("/roadmap/mentee/:userId/request-changes", requireAuth, requireRole(
 router.post("/roadmap/mentee/:userId/ai-revise", requireAuth, requireRole("mentor"), roadmapLimiter, async (req, res) => {
   const mentee = await confirmedMentee(req.user.id, req.params.userId);
   if (!mentee) return res.status(404).json({ error: "Педагог не найден среди ваших подопечных" });
-  const roadmap = await generateRoadmap(mentee);
-  await createNotification(req.params.userId, "roadmap", "ИИ подготовил новую редакцию", "Наставник получил её на проверку; утверждённая версия пока не менялась.", "#/roadmap");
-  res.json({ roadmap, workflow: await getRoadmapWorkflow(req.params.userId) });
+  if (!Object.values(mentee.scores || {}).some(v => v > 0)) return res.status(400).json({ error: "Педагогу нужно пройти диагностику" });
+  const generate = async (searchTimeout) => {
+    const roadmap = await generateRoadmap(mentee, { searchTimeout });
+    await createNotification(mentee.id, "roadmap", "ИИ подготовил новую редакцию", "Наставник получил её на проверку; утверждённая версия пока не менялась.", "#/roadmap")
+      .catch(error => console.error("[roadmap notification]", error.message));
+    return { roadmap, workflow: await getRoadmapWorkflow(mentee.id) };
+  };
+  if (req.body?.background === true) return enqueueRoadmap(res, req.user.id, mentee.id, () => generate(75000));
+  res.json(await generate());
 });
 
 // ---------------- прогресс по мероприятиям: отчёт наставляемого + оценка наставника ----------------

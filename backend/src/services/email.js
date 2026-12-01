@@ -84,6 +84,8 @@ async function sendViaRelay({ to, subject, text, html }) {
     method: "POST",
     headers: {
       authorization: `Bearer ${relaySecret}`,
+      // Некоторые shared-хостинги вырезают Authorization — дублируем секрет.
+      "x-relay-secret": relaySecret,
       "content-type": "application/json",
     },
     body: JSON.stringify({

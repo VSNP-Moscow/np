@@ -1,10 +1,10 @@
 /**
  * Единая обёртка над OpenAI-совместимым AI-шлюзом.
  *
- * Сохраняем прежнее имя файла и экспортов, чтобы остальные сервисы проекта
- * Сначала используется SmartAPI с моделью gpt-5.6-luna, если задан его ключ.
- * Groq Compound остаётся резервным провайдером для локального запуска.
+ * При наличии ключа используется Tooken, затем SmartAPI или Groq.
  */
+
+import { callTooken, TOOKEN_MODEL, TOOKEN_SEARCH_MODEL } from "./tooken.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const SMARTAPI_BASE_URL = (process.env.SMARTAPI_BASE_URL || "https://api.smartapi.shop/v1").replace(/\/+$/, "");
@@ -12,10 +12,11 @@ const SMARTAPI_MODEL = process.env.SMARTAPI_MODEL || "gpt-5.6-luna";
 const GROQ_MODEL = process.env.GROQ_MODEL || "groq/compound";
 
 export function hasApiKey() {
-  return Boolean(process.env.SMARTAPI_API_KEY || process.env.GROQ_API_KEY);
+  return Boolean(process.env.TOOKEN_API_KEY || process.env.SMARTAPI_API_KEY || process.env.GROQ_API_KEY);
 }
 
 export function aiProviderInfo() {
+  if (process.env.TOOKEN_API_KEY) return { provider: "tooken", model: TOOKEN_MODEL, searchModel: TOOKEN_SEARCH_MODEL };
   return process.env.SMARTAPI_API_KEY
     ? { provider: "smartapi", model: SMARTAPI_MODEL }
     : process.env.GROQ_API_KEY
@@ -52,12 +53,12 @@ function isQuotaError(error) {
  * @param {object} opts
  * @param {string} opts.system
  * @param {Array<{role:'user'|'assistant', content:string}>} opts.messages
- * @param {boolean} [opts.googleSearch] - включить встроенные инструменты поиска
+ * @param {boolean} [opts.googleSearch] - запросить веб-поиск
  * @param {string[]} [opts.searchTools] - ограниченный набор Compound-инструментов
  * @param {number} [opts.maxTokens]
  * @returns {Promise<{text:string, sources:string[], raw:object}>}
  */
-export async function callGemini({ system, messages, googleSearch = false, searchTools, maxTokens = 1800 }) {
+export async function callGemini({ system, messages, googleSearch = false, searchTools, maxTokens = 1800, searchTimeout }) {
   if (!hasApiKey()) {
     const error = new Error("NoApiKey");
     error.code = "NoApiKey";
@@ -65,7 +66,7 @@ export async function callGemini({ system, messages, googleSearch = false, searc
   }
 
   const smartApi = Boolean(process.env.SMARTAPI_API_KEY);
-  const provider = smartApi ? "smartapi" : "groq";
+  const { provider } = aiProviderInfo();
   const body = {
     model: smartApi ? SMARTAPI_MODEL : GROQ_MODEL,
     messages: serializeMessages(system, messages),
@@ -77,6 +78,7 @@ export async function callGemini({ system, messages, googleSearch = false, searc
   }
 
   try {
+    if (provider === "tooken") return await callTooken(body.messages, { googleSearch, maxTokens, searchTimeout });
     const response = await fetch(smartApi ? `${SMARTAPI_BASE_URL}/chat/completions` : GROQ_URL, {
       method: "POST",
       headers: {
@@ -102,7 +104,7 @@ export async function callGemini({ system, messages, googleSearch = false, searc
     console.error(`[${provider}.js] API error:`, cause?.message || cause);
     const error = new Error(cause?.message || `${provider} API error`);
     error.status = cause?.status;
-    error.code = isQuotaError(cause) ? "превышена бесплатная квота" : "APIError";
+    error.code = typeof cause?.code === "string" ? cause.code : isQuotaError(cause) ? "превышена квота ИИ" : "APIError";
     throw error;
   }
 }

@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import { COMPETENCIES, query } from "../db.js";
-import { callGemini, extractJsonBlock, hasApiKey } from "./gemini.js";
+import { aiProviderInfo, callGemini, extractJsonBlock, hasApiKey } from "./gemini.js";
 import { cacheInvalidate } from "../cache.js";
+import { publicSourceUrl } from "./tooken.js";
 
 const ROADMAP_STATUSES = new Set(["mentor_review", "approved", "changes_requested"]);
 
@@ -103,7 +104,7 @@ async function offlineRoadmap(user, note) {
   }
   return {
     region: user.region || "не указан",
-    summary: note || "Офлайн-режим: показаны мероприятия из общего каталога платформы. Чтобы включить поиск реальных мероприятий по региону, укажите GROQ_API_KEY на сервере.",
+    summary: note || "Офлайн-режим: показаны мероприятия из общего каталога платформы.",
     priorities,
     mode: "offline",
     searchStatus: { provider: "catalog", checked: 0, found: priorities.reduce((sum, p) => sum + p.events.length, 0), searchedAt: Date.now() },
@@ -111,23 +112,23 @@ async function offlineRoadmap(user, note) {
   };
 }
 
-const ROADMAP_SYSTEM = `Ты — ИИ-наставник образовательной платформы «НавигаторПедагога» (методология Поляковой Г.Д., МГУ 2022–2023) для молодых педагогов России.
+const ROADMAP_SYSTEM = `Ты — ИИ-наставник образовательной платформы «НавигаторПедагога» для молодых педагогов России.
 
 Используй доступный веб-поиск. Твоя задача — найти РЕАЛЬНЫЕ, актуальные мероприятия для молодых педагогов (вебинары, курсы повышения квалификации, конкурсы, форумы, школы молодого педагога) в указанном регионе России.
 
-Приоритетные источники (сформируй несколько разных поисковых запросов, комбинируя регион с этими источниками, не ограничивайся одним общим запросом):
+Приоритетные источники:
 - Общероссийский профсоюз образования и его региональные отделения (сайт eseur.ru и региональные организации профсоюза, например «профсоюз образования <регион>»)
 - Региональные министерства/департаменты образования
 - Региональные институты развития образования / ИПК / ИРО
 - Конкурс «Учитель года» и «Педагогический дебют», региональные этапы
 - Школа молодого педагога / молодого специалиста в конкретном регионе
 
-Тебе передан профиль педагога и его баллы по 6 компетенциям (1-5, где ≤2 — выраженный дефицит, приоритет для развития). Для каждой компетенции с дефицитом подбери 1-3 реально найденных мероприятия.
-Работай компактно: выполни не более 4 поисковых запросов и подбери максимум 1 мероприятие на каждую приоритетную компетенцию, чтобы ответ помещался в бесплатный лимит.
+Тебе передан профиль педагога и его баллы по 6 компетенциям (1-5, где ≤2 — выраженный дефицит, приоритет для развития).
+Сделай один компактный поисковый запрос по региону и двум самым слабым компетенциям. Подбери до трёх мероприятий, не более одного на компетенцию: будущие события либо действующие курсы с открытым набором. Если дата мероприятия не указана в источнике, оставь её пустой. Не используй прошедшие события и общие страницы без подходящей программы.
 
 ВАЖНО: используй только то, что реально нашёл через поиск. Не придумывай названия, даты или ссылки. Если по какой-то компетенции в регионе ничего релевантного не нашлось — честно оставь для неё пустой список "events", не выдумывай.
 
-В конце ответа выведи ИСКЛЮЧИТЕЛЬНО валидный JSON в блоке \`\`\`json ... \`\`\` по схеме:
+Перед блоком JSON приведи краткий список с веб-цитатой на страницу организатора каждого рекомендованного мероприятия. В JSON укажи те же точные URL, не добавляя цитаты внутрь блока. В конце ответа выведи валидный JSON в блоке \`\`\`json ... \`\`\` по схеме:
 {
   "region": "название региона",
   "summary": "2-3 предложения на русском о том, что удалось найти",
@@ -141,7 +142,7 @@ const ROADMAP_SYSTEM = `Ты — ИИ-наставник образовател�
     }
   ]
 }
-Перед JSON можешь кратко написать 2-4 предложения по-русски о ходе поиска, но JSON-блок обязателен и должен идти последним.`;
+JSON-блок обязателен и должен идти последним.`;
 
 const CATALOG_ROADMAP_SYSTEM = `Ты — ИИ-наставник платформы «НавигаторПедагога».
 Сформируй компактную дорожную карту молодого педагога, используя ТОЛЬКО мероприятия из переданного каталога. Не добавляй вымышленные названия, даты, организации или ссылки. Для каждой приоритетной компетенции оставь максимум одно мероприятие.
@@ -205,7 +206,9 @@ function mapRoadmap(row) {
   if (!row) return null;
   const generatedAt = row.generated_at?.getTime?.() ?? new Date(row.generated_at).getTime();
   return {
-    region: row.region, summary: row.summary, priorities: row.priorities || [], mode: row.mode,
+    region: row.region, summary: row.mode === "offline"
+      ? row.summary?.replace(/\s*Чтобы включить поиск реальных мероприятий по региону, укажите GROQ_API_KEY на сервере\./i, "")
+      : row.summary, priorities: row.priorities || [], mode: row.mode,
     rawText: row.raw_text, sources: row.sources || [], searchStatus: row.search_status || {}, generatedAt, stale: Date.now() - generatedAt > STALE_MS,
     status: ROADMAP_STATUSES.has(row.status) ? row.status : "mentor_review", version: Number(row.version || 0),
     source: row.source || "ai", mentorComment: row.mentor_comment || "", changeReason: row.change_reason || "",
@@ -213,7 +216,7 @@ function mapRoadmap(row) {
   };
 }
 
-export async function generateRoadmap(user) {
+export async function generateRoadmap(user, { searchTimeout } = {}) {
   if (!user.scores || !Object.values(user.scores).some((v) => v > 0)) {
     const err = new Error("NO_SCORES");
     err.code = "NO_SCORES";
@@ -230,8 +233,8 @@ export async function generateRoadmap(user) {
   }
 
   const ranked = weakestFirst(user.scores);
-  let profileLine =
-    `Педагог: ${user.fullName}. Предмет: ${user.subject}. Стаж: ${user.yearsExperience} лет. Регион: ${region}.\n` +
+  const searchProfile =
+    `Сегодня: ${new Date().toISOString().slice(0, 10)}. Предмет: ${user.subject}. Стаж: ${user.yearsExperience} лет. Регион: ${region}.\n` +
     `Баллы по компетенциям (1-5): ` +
     ranked.map((r) => `${r.comp.label} (${r.comp.id}) = ${r.score}`).join(", ") +
     `.\nНайди реальные мероприятия для региона "${region}" под указанные дефициты и построй дорожную карту по инструкции.`;
@@ -239,10 +242,12 @@ export async function generateRoadmap(user) {
     query("SELECT status, mentor_comment, summary FROM roadmaps WHERE user_id=$1", [user.id]),
     query("SELECT competency_id, event_title, status, report_text, usefulness_rating, mentor_rating FROM roadmap_progress WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 20", [user.id]),
   ]);
+  let profileLine = searchProfile;
   if (currentRows[0]?.mentor_comment) profileLine += `\nОбязательная корректировка наставника: ${currentRows[0].mentor_comment}`;
   if (progressRows.length) profileLine += `\nФактический прогресс и обратная связь: ${JSON.stringify(progressRows).slice(0, 6000)}`;
 
-  const webCandidates = await searchOfficialEvents(region);
+  const tooken = aiProviderInfo().provider === "tooken";
+  const webCandidates = tooken ? [] : await searchOfficialEvents(region);
   if (webCandidates.length) {
     try {
       const candidatePrompt = `${profileLine}\n\nНиже результаты живого веб-поиска. Используй только эти названия и URL, выбери релевантные и распредели по компетенциям:\n${JSON.stringify(webCandidates).slice(0, 14000)}`;
@@ -259,28 +264,49 @@ export async function generateRoadmap(user) {
   try {
     const { text, sources } = await callGemini({
       system: ROADMAP_SYSTEM,
-      messages: [{ role: "user", content: profileLine }],
+      messages: [{ role: "user", content: tooken ? searchProfile : profileLine }],
       googleSearch: true,
       searchTools: ["web_search"],
+      searchTimeout,
       maxTokens: 900,
     });
 
-    let parsed = extractJsonBlock(text);
+    const parsed = extractJsonBlock(text);
 
-    if (!parsed) {
+    if (!Array.isArray(parsed?.priorities)) {
       const rm = await offlineRoadmap(user, "Не удалось получить структурированный ответ от ИИ — показаны мероприятия из общего каталога. Попробуйте обновить карту ещё раз.");
       rm.rawText = text.slice(0, 4000);
       return saveRoadmap(user.id, rm);
     }
 
+    if (tooken) {
+      const sourceUrls = new Set(sources);
+      parsed.priorities = normalizePriorities(parsed.priorities, user.scores).map(priority => ({
+        ...priority,
+        score: user.scores[priority.competency] || 3,
+        events: priority.events.map(event => ({ ...event, url: publicSourceUrl(event.url) }))
+          .filter(event => sourceUrls.has(event.url)).slice(0, 1),
+      }));
+      parsed.region = region;
+      parsed.summary = "Рекомендации подобраны по результатам веб-поиска. Уточняйте даты и условия участия на сайтах организаторов.";
+      parsed.sources = [...new Set(parsed.priorities.flatMap(priority => priority.events.map(event => event.url)))];
+      if (!parsed.sources.length) {
+        return saveRoadmap(user.id, await offlineRoadmap(user, "В веб-поиске не нашлось подходящих мероприятий со ссылками на источники. Показаны мероприятия из каталога платформы."));
+      }
+    } else {
+      parsed.sources = sources.slice(0, 15);
+    }
     parsed.mode = "live";
     parsed.generatedAt = Date.now();
-    parsed.sources = sources.slice(0, 15);
     parsed.rawText = text.slice(0, 4000);
     parsed.searchStatus = { provider: "ai-search", checked: sources.length, found: normalizePriorities(parsed.priorities).reduce((sum, p) => sum + p.events.length, 0), searchedAt: Date.now() };
     return saveRoadmap(user.id, parsed);
   } catch (e) {
     console.error("[generateRoadmap] failed:", e.message || e);
+    if (tooken) {
+      const rm = await offlineRoadmap(user, "Веб-поиск временно недоступен. Показаны мероприятия из каталога платформы.");
+      return saveRoadmap(user.id, rm);
+    }
     try {
       const aiCatalogRoadmap = await generateFromCatalog(user, profileLine, e);
       if (aiCatalogRoadmap) return saveRoadmap(user.id, aiCatalogRoadmap);

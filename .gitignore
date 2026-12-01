@@ -10,3 +10,9 @@ node_modules/
 .vercel/
 output/
 tmp/
+
+backend-go/np-go-linux-amd64
+backend-go/np-go
+*.tar.gz
+*.zip
+backend-go/*.exe

@@ -1,5 +1,5 @@
 import { COMPETENCIES, query } from "../db.js";
-import { callGemini, hasApiKey } from "./gemini.js";
+import { aiProviderInfo, callGemini, hasApiKey } from "./gemini.js";
 import { awardCoins, REWARDS } from "./gamification.js";
 
 const DIALOG_ITEMS = [
@@ -230,26 +230,38 @@ function localAnswer(user, text) {
   return `Судя по карте, точка роста — ${w.comp.icon} ${w.comp.label} (${w.score}/5). Расскажите подробнее о ситуации, либо выберите быстрое действие ниже.`;
 }
 
-const SYS_PROMPT = "Ты — цифровой ассистент пары «педагог + наставник» в системе «НавигаторПедагога». Анализируй диагностику, утверждённую дорожную карту, прогресс и комментарии наставника. Предлагай конкретные корректировки, но никогда не утверждай, что сам изменил рабочий план: ИИ создаёт предложение, наставник редактирует и публикует версию. Отвечай на русском, конкретно, без длинных вступлений. Не изобретай мероприятия и ссылки.";
+const SYS_PROMPT = "Ты — цифровой ассистент пары «педагог + наставник» в системе «НавигаторПедагога». Отвечай прежде всего на последнее сообщение пользователя. Используй диагностику и дорожную карту как справку, когда они помогают ответить на вопрос; не подменяй вопрос анализом баллов. Предлагай конкретные шаги и не утверждай, что сам изменил рабочий план: ИИ создаёт предложение, наставник редактирует и публикует версию. Отвечай на русском, конкретно, без длинных вступлений. Не изобретай мероприятия и ссылки. Не повторяй дословно прежние ответы и не выводи разбор дефицитов, если пользователь прямо не попросил проанализировать его диагностику.";
 
 export async function assistantReply(user, text, history) {
   if (hasApiKey()) {
+    const wantsSearch = aiProviderInfo().provider === "tooken" &&
+      /(?:веб[ -]?поиск|в интернете|поищи|найди|ссылк[ауи]|официальн[а-яё]*\s+сайт|web search|search the web|find the official)/iu.test(text);
     try {
-      const { rows: roadmapRows } = await query("SELECT status, version, summary, mentor_comment, priorities FROM roadmaps WHERE user_id = $1", [user.id]);
-      const roadmap = roadmapRows[0];
-      const roadmapContext = roadmap ? ` Статус плана: ${roadmap.status}; версия: ${roadmap.version || 0}; резюме: ${roadmap.summary || "—"}; комментарий наставника: ${roadmap.mentor_comment || "—"}; приоритеты: ${JSON.stringify(roadmap.priorities || []).slice(0, 3500)}.` : " План ещё не создан.";
-      const ctx = (user.scores && Object.values(user.scores).some((v) => v > 0)
-        ? `[Педагог: ${user.fullName}, предмет: ${user.subject}, регион: ${user.region}, баллы: ${Object.entries(user.scores).map(([k, v]) => k + ":" + v).join(" ")}] `
-        : `[Педагог: ${user.fullName}, предмет: ${user.subject}, регион: ${user.region}, диагностика не пройдена] `) + roadmapContext;
-      const msgs = (history || []).slice(-10).map((m) => ({ role: m.role === "ai" ? "assistant" : "user", content: m.text }));
-      const last = msgs[msgs.length - 1];
-      if (last && last.role === "user") last.content = ctx + last.content;
-      const { text: replyText } = await callGemini({ system: SYS_PROMPT, messages: msgs, maxTokens: 900 });
+      if (wantsSearch) {
+        const { text: answer, sources } = await callGemini({
+          system: "Ты — ИИ-наставник педагогов. Найди ответ по открытым источникам, ответь по-русски и укажи ссылки.",
+          messages: [{ role: "user", content: text }], googleSearch: true, maxTokens: 700,
+        });
+        return sources.length ? `${answer}\n\nИсточники:\n${sources.slice(0, 5).join("\n")}` : answer;
+      }
+      const needsProfile = /\broadmap\b|(?:карт[ауые]|маршрут|диагностик|дефицит|компетенц|прогресс|балл|мои\s+результат)/iu.test(text);
+      let context = "";
+      if (needsProfile) {
+        const { rows } = await query("SELECT status, version, summary, priorities FROM roadmaps WHERE user_id = $1", [user.id]);
+        const roadmap = rows[0];
+        const scores = Object.entries(user.scores || {}).filter(([, score]) => score > 0);
+        context = `\nСправка: предмет — ${user.subject}; регион — ${user.region}; диагностика — ${scores.length ? JSON.stringify(Object.fromEntries(scores)) : "не пройдена"}.`;
+        if (roadmap) context += ` План: ${roadmap.status}, версия ${roadmap.version || 0}. ${roadmap.summary || ""} Приоритеты: ${JSON.stringify(roadmap.priorities || []).slice(0, 1800)}.`;
+      }
+      const msgs = (history || []).slice(-8).map((m) => ({ role: m.role === "ai" ? "assistant" : "user", content: m.text }));
+      msgs.push({ role: "user", content: text });
+      const { text: replyText } = await callGemini({ system: SYS_PROMPT + context, messages: msgs, maxTokens: 900 });
       return replyText;
     } catch (e) {
       console.error("[assistantReply] Gemini call failed:", e.message || e);
-      return localAnswer(user, text) + `\n\n_(офлайн-режим: ${e.code || "ошибка API"})_`;
+      if (wantsSearch) return "Сейчас не удалось выполнить веб-поиск. Попробуйте ещё раз немного позже.";
+      return `ИИ временно недоступен. Пока — подсказка из встроенного справочника:\n\n${localAnswer(user, text)}`;
     }
   }
-  return localAnswer(user, text);
+  return `Подсказка из встроенного справочника:\n\n${localAnswer(user, text)}`;
 }

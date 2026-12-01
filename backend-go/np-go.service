@@ -1,0 +1,24 @@
+[Unit]
+Description=NavigatorPedagoga Go backend (increment 1)
+After=network.target np-app.service
+Wants=np-app.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/np/go
+Environment=GO_PROXY_ADDR=127.0.0.1:4001
+Environment=NODE_UPSTREAM=http://127.0.0.1:4000
+# JWT_SECRET и TOOKEN_API_KEY берутся из .env Node-сервиса
+EnvironmentFile=/opt/np/backend/.env
+ExecStart=/opt/np/go/np-go
+Restart=on-failure
+RestartSec=5
+# hardened
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/np/backend/src/data
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

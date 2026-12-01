@@ -31,7 +31,8 @@ func configFromEnv() Config {
 		Addr:              envOr("GO_PROXY_ADDR", "127.0.0.1:8080"),
 		// Node хранит путь к базе в DB_PATH — читаем оба имени,
 		// чтобы EnvironmentFile=/opt/np/backend/.env работал без правок.
-		DBPath:            envOr("NP_DB_PATH", os.Getenv("DB_PATH")),
+		// Дефолт — то же место, что у Node (db.js: src/data/navpedagoga.sqlite).
+		DBPath:            envOr("NP_DB_PATH", envOr("DB_PATH", "/opt/np/backend/src/data/navpedagoga.sqlite")),
 		JWTSecret:         envOr("JWT_SECRET", "dev-insecure-secret-change-me"),
 		TookenKey:         os.Getenv("TOOKEN_API_KEY"),
 		TookenBaseURL:     envOr("TOOKEN_BASE_URL", "https://tooken.club/v1"),

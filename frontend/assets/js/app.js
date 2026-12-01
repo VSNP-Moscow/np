@@ -173,27 +173,83 @@
   /* =========================== APP SHELL / ROUTER =========================== */
   const NAV = {
     user: [
-      { id: "dashboard", label: "Обзор", icon: "home" }, { id: "leaderboard", label: "Рейтинг педагогов", icon: "trophy" }, { id: "assistant", label: "ИИ-наставник", icon: "bot" },
-      { id: "roadmap", label: "Дорожная карта", icon: "map" }, { id: "events", label: "Мероприятия", icon: "calendar" },
+      { group: "Обучение" },
+      { id: "dashboard", label: "Обзор", icon: "home" },
+      { id: "assistant", label: "ИИ-наставник", icon: "bot" },
+      { id: "roadmap", label: "Дорожная карта", icon: "map" },
       { id: "assignments", label: "Задания", icon: "inbox" },
-      { id: "mentor", label: "Мой наставник", icon: "userCheck" }, { id: "portfolio", label: "Портфолио", icon: "graduation" },
-      { id: "files", label: "Файлы", icon: "paperclip" }, { id: "reports", label: "Отчёты", icon: "chart" },
-      { id: "notifications", label: "Уведомления", icon: "bell" }, { id: "notes", label: "Заметки", icon: "note" }, { id: "profile", label: "Профиль", icon: "settings" },
+      { group: "Развитие" },
+      { id: "events", label: "Мероприятия", icon: "calendar" },
+      { id: "leaderboard", label: "Рейтинг", icon: "trophy" },
+      { id: "portfolio", label: "Портфолио", icon: "graduation" },
+      { group: "Общение" },
+      { id: "mentor", label: "Мой наставник", icon: "userCheck" },
+      { id: "notifications", label: "Уведомления", icon: "bell" },
+      { id: "notes", label: "Заметки", icon: "note" },
+      { group: "Ещё" },
+      { id: "files", label: "Файлы", icon: "paperclip" },
+      { id: "reports", label: "Отчёты", icon: "chart" },
+      { id: "profile", label: "Профиль", icon: "settings" },
     ],
     mentor: [
-      { id: "dashboard", label: "Обзор", icon: "home" }, { id: "leaderboard", label: "Рейтинг педагогов", icon: "trophy" }, { id: "mentees", label: "Мои педагоги", icon: "graduation" },
-      { id: "groups", label: "Группы", icon: "users" }, { id: "assignments", label: "Задания", icon: "inbox" }, { id: "tests", label: "Конструктор тестов", icon: "clipboard" },
-      { id: "events", label: "Мероприятия", icon: "calendar" }, { id: "files", label: "Файлы", icon: "paperclip" },
-      { id: "reports", label: "Отчёты", icon: "chart" }, { id: "notifications", label: "Уведомления", icon: "bell" },
-      { id: "notes", label: "Заметки", icon: "note" }, { id: "profile", label: "Профиль", icon: "settings" },
+      { group: "Наставничество" },
+      { id: "dashboard", label: "Обзор", icon: "home" },
+      { id: "mentees", label: "Мои педагоги", icon: "graduation" },
+      { id: "groups", label: "Группы", icon: "users" },
+      { group: "Работа" },
+      { id: "tests", label: "Тесты", icon: "clipboard" },
+      { id: "assignments", label: "Задания", icon: "inbox" },
+      { id: "events", label: "Мероприятия", icon: "calendar" },
+      { group: "Развитие" },
+      { id: "leaderboard", label: "Рейтинг", icon: "trophy" },
+      { id: "reports", label: "Отчёты", icon: "chart" },
+      { group: "Общение" },
+      { id: "notifications", label: "Уведомления", icon: "bell" },
+      { id: "notes", label: "Заметки", icon: "note" },
+      { group: "Ещё" },
+      { id: "files", label: "Файлы", icon: "paperclip" },
+      { id: "profile", label: "Профиль", icon: "settings" },
     ],
     admin: [
-      { id: "dashboard", label: "Обзор", icon: "home" }, { id: "leaderboard", label: "Рейтинг педагогов", icon: "trophy" }, { id: "users", label: "Педагоги и наставники", icon: "users" },
-      { id: "organizations", label: "Организации и дизайн", icon: "building" },
-      { id: "groups", label: "Группы", icon: "users" }, { id: "tests", label: "Тесты", icon: "clipboard" },
-      { id: "assignments", label: "Задания", icon: "inbox" }, { id: "events", label: "Мероприятия", icon: "calendar" },
-      { id: "reports", label: "Отчёты", icon: "chart" }, { id: "activity", label: "Журнал действий", icon: "activity" },
-      { id: "notifications", label: "Уведомления", icon: "bell" }, { id: "notes", label: "Заметки", icon: "note" }, { id: "profile", label: "Профиль", icon: "settings" },
+      { group: "Система" },
+      { id: "dashboard", label: "Обзор", icon: "home" },
+      { id: "users", label: "Педагоги и наставники", icon: "users" },
+      { id: "organizations", label: "Организации", icon: "building" },
+      { group: "Контент" },
+      { id: "events", label: "Мероприятия", icon: "calendar" },
+      { id: "leaderboard", label: "Рейтинг", icon: "trophy" },
+      { group: "Контроль" },
+      { id: "reports", label: "Отчёты", icon: "chart" },
+      { id: "activity", label: "Журнал действий", icon: "activity" },
+      { group: "Общение" },
+      { id: "notifications", label: "Уведомления", icon: "bell" },
+      { id: "notes", label: "Заметки", icon: "note" },
+      { group: "Ещё" },
+      { id: "profile", label: "Профиль", icon: "settings" },
+    ],
+  };
+  // Мобильная нижняя панель: 4 главных экрана роли + «Ещё» (открывает меню).
+  const MOBILE_TABS = {
+    user: [
+      { id: "dashboard", label: "Обзор", icon: "home" },
+      { id: "assistant", label: "ИИ", icon: "bot" },
+      { id: "roadmap", label: "Путь", icon: "map" },
+      { id: "assignments", label: "Задания", icon: "inbox" },
+      { id: "menu", label: "Ещё", icon: "menu" },
+    ],
+    mentor: [
+      { id: "dashboard", label: "Обзор", icon: "home" },
+      { id: "mentees", label: "Педагоги", icon: "graduation" },
+      { id: "tests", label: "Тесты", icon: "clipboard" },
+      { id: "assignments", label: "Задания", icon: "inbox" },
+      { id: "menu", label: "Ещё", icon: "menu" },
+    ],
+    admin: [
+      { id: "dashboard", label: "Обзор", icon: "home" },
+      { id: "users", label: "Люди", icon: "users" },
+      { id: "events", label: "События", icon: "calendar" },
+      { id: "reports", label: "Отчёты", icon: "chart" },
+      { id: "menu", label: "Ещё", icon: "menu" },
     ],
   };
 
@@ -260,6 +316,7 @@
     currentView = view; currentSub = sub || null;
     location.hash = "/" + view + (sub ? "/" + sub : "");
     $$(".nav-link").forEach(n => n.classList.toggle("active", n.dataset.view === view));
+    $$(".tabbar-tab").forEach(n => n.classList.toggle("active", n.dataset.view === view));
     document.getElementById("sidebar")?.classList.remove("open");
     await renderMain();
   }
@@ -270,11 +327,14 @@
     const shell = $("#shell");
     shell.innerHTML = "";
     const onboardingRequired = user.role === "user" && !API.hasScores(user);
-    const navItems = onboardingRequired ? NAV.user.filter((item) => ["assistant", "profile"].includes(item.id)) : (NAV[user.role] || NAV.user);
+    const navItems = onboardingRequired
+      ? NAV.user.filter((item) => item.id && ["assistant", "profile"].includes(item.id))
+      : (NAV[user.role] || NAV.user);
     let unread = 0;
     try { unread = (await API.getNotifications()).unread || 0; } catch (e) { /* notifications are non-blocking */ }
     lastUnreadCount = unread;
 
+    /* ---------- Сайдбар (десктоп: статичный; телефон: шторка по «Ещё») ---------- */
     const sidebar = el("div", { class: "sidebar", id: "sidebar" });
     sidebar.appendChild(el("div", { class: "brand" }, [el("span", { class: "brand-mark" }, [appIcon("compass", 20)]), "НавигаторПедагога"]));
     const su = el("div", { class: "side-user" });
@@ -284,12 +344,15 @@
 
     if (user.role === "user") sidebar.appendChild(coinWidget(user));
     if (onboardingRequired) sidebar.appendChild(el("div", { class: "onboarding-side-note" }, ["Сначала завершите диагностику. Остальные разделы откроются автоматически."]));
+    if (!AI_LIVE) sidebar.appendChild(el("div", { class: "side-ai-badge" }, [appIcon("sparkle", 14), "Офлайн-режим ИИ"]));
 
-    if (!AI_LIVE) {
-      sidebar.appendChild(el("div", { class: "badge badge-yellow", style: "margin-bottom:14px; width:100%; box-sizing:border-box; text-align:center; padding:8px;" }, ["Офлайн-режим ИИ"]));
-    }
-
+    let lastGroup = null;
     navItems.forEach(n => {
+      if (n.group) {
+        sidebar.appendChild(el("div", { class: "nav-group-label" }, [n.group]));
+        lastGroup = n.group;
+        return;
+      }
       const children = [el("span", { class: "ic" }, [appIcon(n.icon, 19)]), el("span", { class: "nav-label" }, [n.label])];
       if (n.id === "notifications" && unread) children.push(el("span", { class: "nav-count" }, [String(unread)]));
       const link = el("div", { class: "nav-link" + (n.id === currentView ? " active" : ""), "data-view": n.id }, children);
@@ -303,14 +366,43 @@
     foot.appendChild(logoutLink);
     sidebar.appendChild(foot);
 
-    const mobileTop = el("div", { class: "mobile-topbar" }, [el("div", { class: "brand", style: "font-size:16px;" }, [el("span", { class: "brand-mark", style: "width:30px;height:30px;font-size:14px;" }, [appIcon("compass", 17)]), "Навигатор"])]);
-    const burger = el("button", { class: "btn btn-secondary btn-sm" }, [appIcon("menu", 18), "Меню"]);
-    burger.addEventListener("click", () => sidebar.classList.toggle("open"));
-    mobileTop.appendChild(burger);
+    /* ---------- Шторка-затемнение (телефон) ---------- */
+    const overlay = el("div", { class: "sidebar-overlay" });
+    overlay.addEventListener("click", () => sidebar.classList.remove("open"));
+
+    /* ---------- Верхняя панель телефона: лого + колокольчик + аватар ---------- */
+    const mobileTop = el("div", { class: "mobile-topbar" });
+    mobileTop.appendChild(el("div", { class: "brand mobile-brand" }, [el("span", { class: "brand-mark" }, [appIcon("compass", 16)]), "Навигатор"]));
+    const topRight = el("div", { class: "mobile-topbar-actions" });
+    if (user.role === "user") {
+      topRight.appendChild(el("span", { class: "coin-chip" }, [appIcon("coin", 13), String(user.coins || 0)]));
+    }
+    const bell = el("button", { class: "mobile-icon-btn", "aria-label": "Уведомления" }, [appIcon("bell", 18)]);
+    if (unread) bell.appendChild(el("span", { class: "dot-badge" }, [String(unread > 99 ? "99+" : unread)]));
+    bell.addEventListener("click", () => go("notifications"));
+    topRight.appendChild(bell);
+    const avatarBtn = avatarNode(user);
+    avatarBtn.classList.add("mobile-avatar");
+    avatarBtn.addEventListener("click", () => go("profile"));
+    topRight.appendChild(avatarBtn);
+    mobileTop.appendChild(topRight);
+
+    /* ---------- Нижняя навигация телефона ---------- */
+    const tabs = MOBILE_TABS[user.role] || MOBILE_TABS.user;
+    const tabbar = el("div", { class: "tabbar" });
+    tabs.forEach(t => {
+      const tab = el("button", { class: "tabbar-tab" + (t.id === currentView ? " active" : ""), "data-view": t.id },
+        [el("span", { class: "tab-ic" }, [appIcon(t.icon, 21)]), el("span", { class: "tab-label" }, [t.label])]);
+      if (t.id === "menu") tab.addEventListener("click", () => sidebar.classList.toggle("open"));
+      else tab.addEventListener("click", () => go(t.id));
+      tabbar.appendChild(tab);
+    });
 
     const main = el("div", { class: "main", id: "mainArea" });
     shell.appendChild(sidebar);
-    shell.appendChild(el("div", {}, [mobileTop, main]));
+    shell.appendChild(overlay);
+    shell.appendChild(el("div", { class: "main-col" }, [mobileTop, main]));
+    shell.appendChild(tabbar);
 
     await renderMain();
   }

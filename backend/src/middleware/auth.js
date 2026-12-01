@@ -34,7 +34,25 @@ export async function requireAuth(req, res, next) {
   }
 }
 
+/**
+ * requireRole(...roles) — строгая проверка роли.
+ * Админ НЕ проходит проверку автоматически: по методологии проекта
+ * менторские операции (тесты, задания, группы, оценивание) выполняет
+ * только наставник. Админ — администрирование системы.
+ * Для маршрутов, где админу нужен и доступ, укажите "admin" явно.
+ */
 export function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) return res.status(403).json({ error: "Недостаточно прав" });
+    next();
+  };
+}
+
+/**
+ * requireRoleOrAdmin(...roles) — прежнее поведение: admin проходит всегда.
+ * Оставлено для маршрутов «чтения/контроля» (просмотр отчётов, списков).
+ */
+export function requireRoleOrAdmin(...roles) {
   return (req, res, next) => {
     if (req.user.role !== "admin" && !roles.includes(req.user.role)) return res.status(403).json({ error: "Недостаточно прав" });
     next();

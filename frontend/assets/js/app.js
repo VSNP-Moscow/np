@@ -559,7 +559,10 @@
   function topbar(main, title, sub, actions) {
     const cleanTitle = String(title).replace(/^[^\p{L}\p{N}]+/u, "");
     const navIcon = (NAV[API.getCurUser()?.role] || NAV.user).find((item) => item.id === currentView)?.icon || "compass";
-    const bar = el("div", { class: "topbar" }, [el("div", {}, [el("h1", {}, [appIcon(navIcon, 25), cleanTitle]), sub ? el("div", { class: "sub" }, [sub]) : null])]);
+    const bar = el("header", { class: "topbar atlas-heading" }, [el("div", { class: "atlas-heading-copy" }, [
+      el("span", { class: "atlas-heading-mark", "aria-hidden": "true" }, [appIcon(navIcon, 21)]),
+      el("div", {}, [el("h1", {}, [cleanTitle]), sub ? el("div", { class: "sub" }, [sub]) : null]),
+    ])]);
     if (actions) { const a = el("div", { class: "topbar-actions" }); actions.forEach(x => a.appendChild(x)); bar.appendChild(a); }
     main.appendChild(bar);
   }
@@ -1382,7 +1385,7 @@
   let eventType = "all";
   let eventRegion = "all";
   let eventStatus = "all";
-  let eventSearchTimer = null;
+  let eventFiltersOpen = false;
   async function renderEvents(main, user) {
     const isAdmin = user.role === "admin";
     const actions = [];
@@ -1427,7 +1430,8 @@
       }
     }
 
-    const searchWrap = el("form", { class: "event-search" });
+    const catalogTools = el("section", { class: "atlas-catalog-tools", "aria-label": "Поиск и фильтры" });
+    const searchWrap = el("form", { class: "event-search", role: "search" });
     const searchField = el("label", { class: "event-search-field" }, [appIcon("search", 19)]);
     const searchInput = el("input", { type: "search", value: eventSearch, placeholder: "Поиск по названию, описанию, источнику или региону", "aria-label": "Поиск мероприятий" });
     searchField.appendChild(searchInput);
@@ -1435,12 +1439,13 @@
     const clearBtn = el("button", { class: "btn btn-secondary btn-sm", type: "button", title: "Сбросить все фильтры" }, ["Сбросить"]);
     searchWrap.appendChild(searchField); searchWrap.appendChild(searchBtn); searchWrap.appendChild(clearBtn);
     searchWrap.addEventListener("submit", (e) => { e.preventDefault(); eventSearch = searchInput.value.trim(); renderMain(); });
-    searchInput.addEventListener("input", () => {
-      clearTimeout(eventSearchTimer);
-      eventSearchTimer = setTimeout(() => { eventSearch = searchInput.value.trim(); renderMain(); }, 350);
-    });
     clearBtn.addEventListener("click", () => { eventSearch = ""; eventFilter = "all"; eventType = "all"; eventRegion = "all"; eventStatus = "all"; renderMain(); });
-    main.appendChild(searchWrap);
+    catalogTools.appendChild(searchWrap);
+    const activeFilters = [eventFilter, eventType, eventRegion, eventStatus].filter(value => value !== "all").length;
+    const filtersPanel = el("details", { class: "atlas-filters" }, [el("summary", {}, [activeFilters ? `Фильтры · ${activeFilters}` : "Фильтры"])]);
+    filtersPanel.open = eventFiltersOpen;
+    filtersPanel.addEventListener("toggle", () => { if (filtersPanel.isConnected) eventFiltersOpen = filtersPanel.open; });
+    catalogTools.appendChild(filtersPanel);
 
     const filterBar = el("div", { class: "event-filter-bar" });
     const typeSelect = el("select", { "aria-label": "Формат мероприятия" }, [new Option("Любой формат", "all"), new Option("Онлайн", "online"), new Option("Очно", "offline")]);
@@ -1448,20 +1453,21 @@
     const statusSelect = el("select", { "aria-label": "Статус прохождения" }, [new Option("Любой статус", "all"), new Option("Не пройдено", "open"), new Option("Пройдено", "completed")]);
     typeSelect.value = eventType; regionSelect.value = eventRegion; statusSelect.value = eventStatus;
     [[typeSelect, (value) => { eventType = value; }], [regionSelect, (value) => { eventRegion = value; }], [statusSelect, (value) => { eventStatus = value; }]].forEach(([select, assign]) => {
-      select.addEventListener("change", () => { assign(select.value); renderMain(); });
+      select.addEventListener("change", () => { eventFiltersOpen = filtersPanel.open; assign(select.value); renderMain(); });
       filterBar.appendChild(select);
     });
-    main.appendChild(filterBar);
+    filtersPanel.appendChild(filterBar);
 
     const filters = ["all", ...API.COMPETENCIES.map(c => c.id)];
     const chipRow = el("div", { class: "chip-row", style: "margin-bottom:18px;" });
     filters.forEach(f => {
       const comp = f === "all" ? null : API.competency(f);
       const chip = el("button", { class: "chip" + (eventFilter === f ? " active" : "") }, [f === "all" ? "Все" : comp.short]);
-      chip.addEventListener("click", () => { eventFilter = f; renderMain(); });
+      chip.addEventListener("click", () => { eventFiltersOpen = filtersPanel.open; eventFilter = f; renderMain(); });
       chipRow.appendChild(chip);
     });
-    main.appendChild(chipRow);
+    filtersPanel.appendChild(chipRow);
+    main.appendChild(catalogTools);
 
     const list = await API.listEvents(eventFilter, eventSearch, { type: eventType, region: eventRegion === "mine" ? user.region : "", status: eventStatus });
     main.appendChild(el("div", { class: "event-results-meta", "aria-live": "polite" }, [

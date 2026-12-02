@@ -1,0 +1,77 @@
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 */
+/* Синий атлас · каталог, рабочие экраны и диалог */
+:root {
+  --atlas-paper: #faf8f3;
+  --atlas-white: #fffefa;
+  --atlas-ink: #172945;
+  --atlas-muted: #4b5c72;
+  --atlas-blue: #244b80;
+  --atlas-deep: #17345b;
+  --atlas-wash: #e8eef8;
+  --atlas-rule: #d7dfe9;
+  --atlas-gold: #9c6623;
+  --atlas-gold-pale: #f5e9d6;
+  --atlas-display: Georgia, 'Times New Roman', serif;
+}
+.shell {
+  --studio-paper: var(--atlas-paper);
+  --studio-mint: var(--atlas-wash);
+  --studio-line: var(--atlas-rule);
+  --studio-green: var(--atlas-blue);
+  --ink: var(--atlas-ink);
+  --ink-soft: var(--atlas-muted);
+  --ink-faint: var(--atlas-muted);
+  --teal-deep: var(--atlas-deep);
+}
+.shell .sidebar { background: var(--atlas-white); }
+.shell .studio-feature { border-color: var(--atlas-rule); }
+.shell .studio-motif { border-color: var(--atlas-blue); background: repeating-radial-gradient(circle, transparent 0 18%, var(--atlas-rule) 18.5% 19%, transparent 19.5% 27%); }
+.shell .studio-motif::before, .shell .studio-motif::after { background: var(--atlas-rule); }
+.shell .studio-motif-center { background: var(--atlas-white); border-color: var(--atlas-rule); }
+.shell .studio-motif i { background: var(--atlas-gold); }
+.shell .studio-motif b { background: var(--atlas-blue); }
+.shell .atlas-heading {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 16px 24px; margin-bottom: clamp(20px, 3vw, 36px); padding: 0 0 clamp(16px, 3vw, 26px);
+  border-bottom: 1px solid var(--atlas-rule);
+}
+.atlas-heading-copy { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: clamp(10px, 2vw, 18px); }
+.atlas-heading-mark { display: grid; place-items: center; width: clamp(36px, 5vw, 50px); aspect-ratio: 1; background: var(--atlas-gold-pale); color: var(--atlas-deep); border-radius: 12px 12px 12px 3px; }
+.shell .atlas-heading h1 { font-family: var(--atlas-display); font-size: clamp(1.85rem, 4vw, 3.6rem); font-weight: 400; line-height: 1.08; display: block; overflow-wrap: anywhere; }
+.shell .atlas-heading .sub { max-width: 56ch; line-height: 1.55; }
+.shell .atlas-heading .topbar-actions { flex-wrap: wrap; min-width: 0; }
+.shell .card-title { color: var(--atlas-deep); }
+.atlas-catalog-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; background: var(--atlas-white); border: 1px solid var(--atlas-rule); border-radius: 17px; padding: clamp(12px, 3vw, 22px); margin-bottom: 16px; }
+.shell .atlas-catalog-tools .event-search { display: grid; grid-template-columns: minmax(0,1fr) auto auto; margin: 0; }
+.atlas-catalog-tools .event-search-field { min-width: 0; }
+.atlas-catalog-tools .event-search-field input { font-size: 1rem; }
+.atlas-filters { border-top: 1px solid var(--atlas-rule); margin-top: 8px; }
+.atlas-filters summary { color: var(--atlas-blue); padding: 11px 2px; min-height: 44px; cursor: pointer; font-weight: 700; }
+.shell .atlas-filters select { min-width: 0; width: 100%; min-height: 44px; }
+.shell .atlas-filters .chip { min-height: 44px; }
+.shell .atlas-filters .chip.active { color: var(--atlas-deep); border-color: var(--atlas-blue); background: var(--atlas-wash); }
+.shell .event-card { background: var(--atlas-white); }
+.shell .event-date { background: var(--atlas-wash); color: var(--atlas-deep); }
+.shell .event-body { min-width: 0; overflow-wrap: anywhere; }
+.shell .event-actions { flex-wrap: wrap; }
+.shell .chat-shell { background: var(--atlas-white); border: 1px solid var(--atlas-rule); border-radius: 20px; padding: clamp(8px, 2vw, 22px); height: max(360px, calc(100dvh - 225px)); }
+.shell .chat-scroll { min-height: 0; padding-inline: clamp(4px, 1vw, 12px); }
+.shell .msg-row { min-width: 0; }
+.shell .msg-bubble { overflow-wrap: anywhere; }
+.shell .msg-row.ai .msg-bubble { background: var(--atlas-wash); box-shadow: none; }
+.shell .msg-row.me .msg-bubble, .shell .chat-send { background: var(--atlas-deep); }
+.shell .msg-avatar.ai { background: var(--atlas-blue); }
+.shell .chat-input-bar { box-shadow: none; min-width: 0; border-radius: 13px; }
+.shell .chat-input-bar:focus-within { border-color: var(--atlas-blue); }
+.shell .chat-input-bar input { min-width: 0; font-size: 1rem; }
+.shell .chat-send { min-width: 44px; min-height: 44px; }
+.shell .roadmap-workflow { background: var(--atlas-white); border-radius: 12px; }
+.shell .roadmap-workflow.pending { border-left-color: var(--atlas-gold); }
+@media (max-width: 760px) {
+  .shell .atlas-heading { flex-direction: column; align-items: stretch; }
+  .shell .atlas-catalog-tools .event-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .atlas-catalog-tools .event-search-field { grid-column: 1 / -1; }
+  .shell .atlas-filters .event-filter-bar { grid-template-columns: minmax(0, 1fr); }
+  .shell .atlas-filters .chip-row { display: flex; flex-wrap: wrap; }
+  .shell .chat-shell { height: max(345px, calc(100dvh - 260px - env(safe-area-inset-bottom))); }
+}

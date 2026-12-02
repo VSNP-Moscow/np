@@ -264,14 +264,14 @@
   async function enterApp() {
     $("#landing").classList.add("hidden");
     $("#shell").classList.remove("hidden");
-    const hash = location.hash.replace("#/", "");
-    currentView = hash.split("/")[0] || "dashboard";
-    currentSub = hash.split("/")[1] || null;
+    const [view, sub] = location.hash.replace(/^#\/?/, "").split("/");
     const currentUser = API.getCurUser();
+    currentView = (NAV[currentUser?.role] || NAV.user).some(item => item.id === view) ? view : "dashboard";
+    currentSub = currentView === view ? sub || null : null;
     if (currentUser?.organizationId) {
       try { applyOrganizationTheme(await API.getOrganizationTheme(currentUser.organizationId)); } catch {}
     }
-    if (currentUser?.role === "user" && !API.hasScores(currentUser)) {
+    if (currentUser?.role === "user" && !API.hasScores(currentUser) && currentView !== "profile") {
       currentView = "assistant";
       currentSub = null;
       location.hash = "/assistant";
@@ -315,10 +315,27 @@
     }
     currentView = view; currentSub = sub || null;
     location.hash = "/" + view + (sub ? "/" + sub : "");
-    $$(".nav-link").forEach(n => n.classList.toggle("active", n.dataset.view === view));
-    $$(".tabbar-tab").forEach(n => n.classList.toggle("active", n.dataset.view === view));
-    document.getElementById("sidebar")?.classList.remove("open");
-    await renderMain();
+    await showRoute();
+  }
+
+  function syncNavigation() {
+    const tabs = $$(".tabbar-tab[data-view]:not([data-view='menu'])");
+    $$(".nav-link[data-view], .tabbar-tab[data-view]").forEach(node => {
+      const active = node.dataset.view === currentView;
+      node.classList.toggle("active", active || (node.dataset.view === "menu" && !tabs.some(tab => tab.dataset.view === currentView)));
+      if (active) node.setAttribute("aria-current", "page");
+      else node.removeAttribute("aria-current");
+    });
+    const extra = $(".side-extra");
+    if (extra?.querySelector(".active")) extra.open = true;
+  }
+
+  function showRoute() {
+    if ($("#sidebar")?.classList.contains("open")) $(".drawer-close")?.click();
+    syncNavigation();
+    window.scrollTo(0, 0);
+    $("#mainArea")?.focus({ preventScroll: true });
+    return renderMain();
   }
 
   async function renderShell() {
@@ -335,8 +352,9 @@
     lastUnreadCount = unread;
 
     /* ---------- Сайдбар (десктоп: статичный; телефон: шторка по «Ещё») ---------- */
-    const sidebar = el("div", { class: "sidebar", id: "sidebar" });
-    sidebar.appendChild(el("div", { class: "brand" }, [el("span", { class: "brand-mark" }, [appIcon("compass", 20)]), "НавигаторПедагога"]));
+    const sidebar = el("aside", { class: "sidebar", id: "sidebar", "aria-label": "Разделы кабинета" });
+    const drawerClose = el("button", { type: "button", class: "drawer-close btn btn-ghost" }, ["Закрыть"]);
+    sidebar.appendChild(el("div", { class: "studio-brand-row" }, [el("div", { class: "brand" }, [el("span", { class: "brand-mark" }, [appIcon("compass", 20)]), "Навигатор"]), drawerClose]));
     const su = el("div", { class: "side-user" });
     su.appendChild(avatarNode(user));
     su.appendChild(el("div", { class: "info" }, [el("b", {}, [user.fullName]), el("span", {}, [API.roleLabel(user.role)])]));
@@ -346,29 +364,67 @@
     if (onboardingRequired) sidebar.appendChild(el("div", { class: "onboarding-side-note" }, ["Сначала завершите диагностику. Остальные разделы откроются автоматически."]));
     if (!AI_LIVE) sidebar.appendChild(el("div", { class: "side-ai-badge" }, [appIcon("sparkle", 14), "Офлайн-режим ИИ"]));
 
-    let lastGroup = null;
-    navItems.forEach(n => {
-      if (n.group) {
-        sidebar.appendChild(el("div", { class: "nav-group-label" }, [n.group]));
-        lastGroup = n.group;
-        return;
-      }
+    const primaryIds = {
+      user: ["dashboard", "roadmap", "assignments", "assistant", "mentor", "events"],
+      mentor: ["dashboard", "mentees", "groups", "assignments", "tests"],
+      admin: ["dashboard", "users", "organizations", "events", "activity"],
+    }[user.role] || [];
+    const tabItems = (MOBILE_TABS[user.role] || MOBILE_TABS.user).filter(t => t.id === "menu" || navItems.some(n => n.id === t.id));
+    const items = navItems.filter(n => n.id);
+    const primary = primaryIds.map(id => items.find(n => n.id === id)).filter(Boolean);
+    const extra = items.filter(n => !primaryIds.includes(n.id));
+    const nav = el("nav", { class: "studio-nav", "aria-label": "Навигация по кабинету" });
+    const makeLink = n => {
       const children = [el("span", { class: "ic" }, [appIcon(n.icon, 19)]), el("span", { class: "nav-label" }, [n.label])];
-      if (n.id === "notifications" && unread) children.push(el("span", { class: "nav-count" }, [String(unread)]));
-      const link = el("div", { class: "nav-link" + (n.id === currentView ? " active" : ""), "data-view": n.id }, children);
+      if (n.id === "notifications") children.push(el("span", { class: "nav-count" + (unread ? "" : " hidden") }, [String(unread)]));
+      const link = el("button", { type: "button", class: "nav-link", "data-view": n.id }, children);
       link.addEventListener("click", () => go(n.id));
-      sidebar.appendChild(link);
-    });
+      return link;
+    };
+    nav.appendChild(el("div", { class: "nav-group-label studio-primary-label" }, ["Рабочее пространство"]));
+    primary.forEach(n => nav.appendChild(makeLink(n)));
+    if (extra.length) nav.appendChild(el("details", { class: "side-extra" }, [
+      el("summary", {}, ["Дополнительные разделы"]), ...extra.map(makeLink),
+    ]));
+    sidebar.appendChild(nav);
     sidebar.appendChild(el("div", { class: "nav-spacer" }));
     const foot = el("div", { class: "nav-foot" });
-    const logoutLink = el("div", { class: "nav-link" }, [el("span", { class: "ic" }, [appIcon("logout", 19)]), "Выйти"]);
+    const logoutLink = el("button", { type: "button", class: "nav-link" }, [el("span", { class: "ic" }, [appIcon("logout", 19)]), "Выйти"]);
     logoutLink.addEventListener("click", logout);
     foot.appendChild(logoutLink);
     sidebar.appendChild(foot);
 
     /* ---------- Шторка-затемнение (телефон) ---------- */
     const overlay = el("div", { class: "sidebar-overlay" });
-    overlay.addEventListener("click", () => sidebar.classList.remove("open"));
+    const mobile = matchMedia("(max-width: 760px)");
+    const setDrawer = (open, restore = true) => {
+      open = open && mobile.matches;
+      sidebar.classList.toggle("open", open);
+      sidebar.inert = mobile.matches && !open;
+      sidebar.toggleAttribute("aria-modal", open);
+      if (open) sidebar.setAttribute("role", "dialog");
+      else sidebar.removeAttribute("role");
+      mainCol.inert = tabbar.inert = open;
+      shell.classList.toggle("drawer-open", open);
+      menuTab.setAttribute("aria-expanded", String(open));
+      if (open) drawerClose.focus();
+      else if (restore && mobile.matches) menuTab.focus();
+    };
+    overlay.addEventListener("click", () => setDrawer(false));
+    drawerClose.addEventListener("click", () => setDrawer(false));
+    sidebar.addEventListener("keydown", e => {
+      if (!sidebar.classList.contains("open")) return;
+      if (e.key === "Escape") { e.preventDefault(); setDrawer(false); }
+      if (e.key === "Tab") {
+        const controls = [...sidebar.querySelectorAll("button, summary")].filter(node => node.getClientRects().length);
+        const edge = e.shiftKey ? controls[0] : controls.at(-1);
+        if (document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? controls.at(-1) : controls[0]).focus(); }
+      }
+    });
+    const syncDrawerViewport = () => setDrawer(false, false);
+    if (renderShell.drawerCleanup) renderShell.drawerCleanup();
+    mobile.addEventListener("change", syncDrawerViewport);
+    renderShell.drawerCleanup = () => mobile.removeEventListener("change", syncDrawerViewport);
 
     /* ---------- Верхняя панель телефона: лого + колокольчик + аватар ---------- */
     const mobileTop = el("div", { class: "mobile-topbar" });
@@ -377,33 +433,37 @@
     if (user.role === "user") {
       topRight.appendChild(el("span", { class: "coin-chip" }, [appIcon("coin", 13), String(user.coins || 0)]));
     }
-    const bell = el("button", { class: "mobile-icon-btn", "aria-label": "Уведомления" }, [appIcon("bell", 18)]);
-    if (unread) bell.appendChild(el("span", { class: "dot-badge" }, [String(unread > 99 ? "99+" : unread)]));
-    bell.addEventListener("click", () => go("notifications"));
-    topRight.appendChild(bell);
-    const avatarBtn = avatarNode(user);
-    avatarBtn.classList.add("mobile-avatar");
+    if (!onboardingRequired) {
+      const bell = el("button", { type: "button", class: "mobile-icon-btn", "aria-label": "Уведомления" }, [appIcon("bell", 18)]);
+      bell.appendChild(el("span", { class: "dot-badge" + (unread ? "" : " hidden"), "aria-hidden": "true" }, [String(unread > 99 ? "99+" : unread)]));
+      bell.addEventListener("click", () => go("notifications"));
+      topRight.appendChild(bell);
+    }
+    const avatarBtn = el("button", { type: "button", class: "mobile-icon-btn profile-trigger", "aria-label": "Профиль" }, [avatarNode(user, "mobile-avatar")]);
     avatarBtn.addEventListener("click", () => go("profile"));
     topRight.appendChild(avatarBtn);
     mobileTop.appendChild(topRight);
 
     /* ---------- Нижняя навигация телефона ---------- */
-    const tabs = MOBILE_TABS[user.role] || MOBILE_TABS.user;
-    const tabbar = el("div", { class: "tabbar" });
-    tabs.forEach(t => {
-      const tab = el("button", { class: "tabbar-tab" + (t.id === currentView ? " active" : ""), "data-view": t.id },
+    const tabbar = el("nav", { class: "tabbar", "aria-label": "Быстрые разделы" });
+    let menuTab;
+    tabItems.forEach(t => {
+      const tab = el("button", { type: "button", class: "tabbar-tab", "data-view": t.id },
         [el("span", { class: "tab-ic" }, [appIcon(t.icon, 21)]), el("span", { class: "tab-label" }, [t.label])]);
-      if (t.id === "menu") tab.addEventListener("click", () => sidebar.classList.toggle("open"));
-      else tab.addEventListener("click", () => go(t.id));
+      if (t.id === "menu") {
+        menuTab = tab;
+        tab.setAttribute("aria-controls", "sidebar");
+        tab.setAttribute("aria-haspopup", "dialog");
+        tab.addEventListener("click", () => setDrawer(true));
+      } else tab.addEventListener("click", () => go(t.id));
       tabbar.appendChild(tab);
     });
 
-    const main = el("div", { class: "main", id: "mainArea" });
-    shell.appendChild(sidebar);
-    shell.appendChild(overlay);
-    shell.appendChild(el("div", { class: "main-col" }, [mobileTop, main]));
-    shell.appendChild(tabbar);
-
+    const main = el("div", { class: "main", id: "mainArea", tabindex: "-1", role: "main" });
+    const mainCol = el("div", { class: "main-col" }, [mobileTop, main]);
+    shell.append(sidebar, overlay, mainCol, tabbar);
+    syncDrawerViewport();
+    syncNavigation();
     await renderMain();
   }
 
@@ -418,6 +478,8 @@
         let badge = link?.querySelector(".nav-count");
         if (count && link && !badge) { badge = el("span", { class: "nav-count" }); link.appendChild(badge); }
         if (badge) { badge.textContent = String(count); badge.classList.toggle("hidden", !count); }
+        const topBadge = $(".mobile-topbar .dot-badge");
+        if (topBadge) { topBadge.textContent = count > 99 ? "99+" : String(count); topBadge.classList.toggle("hidden", !count); }
         if (count > lastUnreadCount && data.notifications[0]) {
           toast(data.notifications[0].title);
           if (window.Notification?.permission === "granted") new Notification(data.notifications[0].title, { body: data.notifications[0].body });
@@ -503,73 +565,77 @@
   }
 
   /* =========================== DASHBOARD =========================== */
+  const firstName = user => (user.fullName || "").trim().split(/\s+/)[0] || API.roleLabel(user.role);
+
+  function studioGreeting(main, label, title, description) {
+    main.appendChild(el("header", { class: "studio-greeting" }, [
+      el("p", { class: "studio-kicker" }, [label]), el("h1", {}, [title]), description ? el("p", {}, [description]) : null,
+    ]));
+  }
+
+  function studioAction(label, view, primary = true) {
+    const button = el("button", { type: "button", class: primary ? "btn btn-primary studio-action" : "studio-text-action" }, [label, el("span", { "aria-hidden": "true" }, ["→"])]);
+    button.addEventListener("click", () => go(view));
+    return button;
+  }
+
+  function studioFeature(main, { label, title, description, view, action, motif, progress }) {
+    main.appendChild(el("section", { class: "studio-feature" }, [
+      el("div", { class: "studio-feature-copy" }, [el("p", { class: "studio-kicker" }, [label]), el("h2", {}, [title]), typeof description === "string" ? el("p", {}, [description]) : description, progress, studioAction(action, view)]),
+      el("div", { class: "studio-motif", "aria-hidden": "true" }, [el("span", { class: "studio-motif-center" }, [appIcon(motif, 52)]), el("i"), el("b")]),
+    ]));
+  }
+
+  function studioSection(title, action) {
+    return el("section", { class: "studio-section" }, [el("div", { class: "studio-section-head" }, [el("h2", {}, [title]), action])]);
+  }
+
+  function studioShortcut(icon, title, description, view) {
+    const button = el("button", { type: "button", class: "studio-shortcut" }, [
+      el("span", { class: "studio-shortcut-icon", "aria-hidden": "true" }, [appIcon(icon, 19)]),
+      el("span", {}, [el("strong", {}, [title]), el("small", {}, [description])]),
+      el("span", { class: "studio-shortcut-arrow", "aria-hidden": "true" }, ["→"]),
+    ]);
+    button.addEventListener("click", () => go(view));
+    return button;
+  }
+
   async function renderDashboard(main, user) {
     if (user.role === "admin") return renderAdminDashboard(main, user);
     if (user.role === "mentor") return renderMentorDashboard(main, user);
 
-    topbar(main, `Привет, ${user.fullName.split(" ")[0]}`, `${user.subject} · ${API.roleLabel(user.role)} · стаж ${user.yearsExperience} лет · ${user.region || "регион не указан"}`);
-
     const has = API.hasScores(user);
-    const grid = el("div", { class: "grid-4" });
-    grid.appendChild(statTile("purple", "Средний балл", has ? API.avgScore(user).toFixed(1) + "/5" : "—"));
-    grid.appendChild(statTile("magenta", "Этап алгоритма", (user.currentStage || 1) + "/6"));
-    const events = await API.listEvents();
-    grid.appendChild(statTile("yellow", "Мероприятий доступно", String(events.filter(e => !e.completed).length)));
-    const mentor = user.mentorId ? await API.getUser(user.mentorId).catch(() => null) : null;
-    grid.appendChild(statTile("green", "Наставник", mentor ? mentor.fullName.split(" ")[0] : "не назначен"));
-    main.appendChild(grid);
+    const stage = Math.max(1, Math.min(6, Number(user.currentStage) || 1));
+    studioGreeting(main, "Кабинет педагога", `Здравствуйте, ${firstName(user)}`, "Всё для вашего профессионального развития — от личного плана до встречи с наставником.");
+    const advice = el("p", {}, ["Загляните в дорожную карту и выберите, над чем поработать дальше."]);
+    const progress = el("div", { class: "studio-steps", "aria-hidden": "true" }, Array.from({ length: 6 }, (_, index) => el("span", { class: index < stage ? "reached" : "" })));
+    studioFeature(main, {
+      label: `Личный маршрут · этап ${stage} из 6`, title: "Ваш следующий шаг", description: advice,
+      view: has ? "roadmap" : "assistant", action: has ? "Открыть дорожную карту" : "Начать диагностику", motif: "compass", progress,
+    });
+    API.getNudge().then(nudge => { if (nudge?.suggestion) advice.textContent = nudge.suggestion; }).catch(() => {});
 
-    const nudge = await API.getNudge();
-    if (nudge.suggestion) {
-      main.appendChild(el("div", { class: "ai-nudge" }, [
-        el("span", { class: "ai-nudge-ic" }, [appIcon("bot", 17)]),
-        el("p", {}, [nudge.suggestion]),
-      ]));
-    }
-    if (has) {
-      const digestCard = el("div", { class: "ai-panel" }, [
-        el("div", { class: "ai-panel-head" }, [appIcon("bot", 17), el("span", {}, ["ИИ-наставник · что дальше"])]),
-      ]);
-      const digestText = el("p", { class: "ai-panel-text" }, ["Загружаю…"]);
-      digestCard.appendChild(digestText);
-      main.appendChild(digestCard);
-      API.getDigest().then(d => { digestText.textContent = d.text; }).catch(() => { digestText.textContent = "Не удалось загрузить дайджест."; });
-    }
+    const layout = el("div", { class: "studio-dashboard-grid" });
+    const work = studioSection("Рабочие разделы");
+    work.append(
+      studioShortcut("inbox", "Задания", "Посмотреть задания и отправить работу", "assignments"),
+      studioShortcut("bot", "ИИ-наставник", "Обсудить план или задать вопрос", "assistant"),
+      studioShortcut("userCheck", "Мой наставник", "Открыть раздел наставничества", "mentor"),
+    );
+    const calendar = studioSection("Ближайшие мероприятия", studioAction("Все мероприятия", "events", false));
+    const eventsContent = el("div", { class: "studio-event-list" }, ["Загружаем мероприятия…"]);
+    calendar.appendChild(eventsContent);
+    layout.append(work, calendar);
+    main.appendChild(layout);
+    API.listEvents().then(events => {
+      const upcoming = events.filter(e => !e.completed).slice(0, 3);
+      eventsContent.replaceChildren(...(upcoming.length ? upcoming.map(smallEventRow) : [el("p", {}, ["Мероприятий пока нет."])]));
+    }).catch(() => { eventsContent.textContent = "Не удалось загрузить мероприятия. Откройте каталог, чтобы попробовать снова."; });
 
-    const cols = el("div", { class: "grid-2", style: "margin-top:18px; align-items:start;" });
-    const aiCta = el("button", { class: "ai-cta" }, [
-      el("span", { class: "ai-cta-ic" }, [appIcon("bot", 26)]),
-      el("span", { class: "ai-cta-body" }, [
-        el("b", {}, [has ? "Поговорить с ИИ-наставником" : "Пройти диалоговую диагностику"]),
-        el("p", {}, [has ? "Задайте вопрос или предложите корректировку утверждённого плана" : "Ответьте своими словами на 18 рабочих ситуаций"]),
-      ]),
-      el("span", { class: "ai-cta-arrow" }, ["→"]),
-    ]);
-    aiCta.addEventListener("click", () => go("assistant"));
-    const leftCol = el("div", {}, [aiCta]);
-    const compCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Компетенции"])]);
-    if (!has) compCard.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Пока нет данных — пройдите диагностику с ИИ-наставником."]));
-    else API.COMPETENCIES.forEach(c => compCard.appendChild(miniScoreRow(c, user.scores[c.id])));
-    leftCol.appendChild(compCard);
-    cols.appendChild(leftCol);
-
-    const rightCol = el("div", {});
-    const evCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Ближайшие мероприятия"])]);
-    const upcoming = events.filter(e => !e.completed).slice(0, 3);
-    if (!upcoming.length) evCard.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Мероприятий пока нет."]));
-    upcoming.forEach(e => evCard.appendChild(smallEventRow(e)));
-    const evAllBtn = el("button", { class: "btn btn-ghost btn-sm", style: "margin-top:6px;" }, ["Все мероприятия"]);
-    evAllBtn.addEventListener("click", () => go("events"));
-    evCard.appendChild(evAllBtn);
-    rightCol.appendChild(evCard);
-
-    const notes = await API.listNotes();
-    const noteCard = el("div", { class: "card" }, [el("div", { class: "card-title" }, ["Последние заметки"])]);
-    if (!notes.length) noteCard.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Заметок ещё нет."]));
-    notes.slice(0, 3).forEach(n => noteCard.appendChild(el("div", { style: "padding:10px 0; border-bottom:1px solid var(--border);" }, [el("b", { style: "font-size:13.5px;" }, [n.title]), el("div", { style: "font-size:12px; color:var(--ink-faint); margin-top:2px;" }, [n.category])])));
-    rightCol.appendChild(noteCard);
-    cols.appendChild(rightCol);
-    main.appendChild(cols);
+    const details = el("details", { class: "studio-progress" }, [el("summary", {}, ["Мои компетенции", has ? ` · средний балл ${API.avgScore(user).toFixed(1)} из 5` : ""]) ]);
+    if (has) API.COMPETENCIES.forEach(c => details.appendChild(miniScoreRow(c, user.scores[c.id])));
+    else details.appendChild(el("p", {}, ["Результаты появятся после диагностики."]));
+    main.appendChild(details);
   }
 
   function statTile(color, label, value) {
@@ -617,9 +683,9 @@
   }
 
   async function renderMentorDashboard(main, user) {
-    topbar(main, `Здравствуйте, ${user.fullName.split(" ")[0]}`, `Наставник · ${user.subject}`);
-    const mentees = await API.listUsers("user");
-    const pending = await API.pendingMentees();
+    studioGreeting(main, "Кабинет наставника", `Здравствуйте, ${firstName(user)}`, "Ведите группы, назначайте задания и следите за прогрессом педагогов.");
+    studioFeature(main, { label: "Работа с педагогами", title: "Ваши подопечные", description: "Откройте список педагогов, чтобы посмотреть их дорожные карты и прогресс.", view: "mentees", action: "Открыть список педагогов", motif: "users" });
+    const [mentees, pending] = await Promise.all([API.listUsers("user"), API.pendingMentees()]);
     const grid = el("div", { class: "grid-4" });
     grid.appendChild(statTile("purple", "Подопечных", String(mentees.length)));
     const avgAll = mentees.length ? (mentees.reduce((s, m) => s + API.avgScore(m), 0) / mentees.length).toFixed(1) : "—";
@@ -633,7 +699,7 @@
     if (pending.length) {
       const pCard = el("div", { class: "card", style: "margin-top:18px; border-color:var(--yellow-pastel-2);" }, [el("div", { class: "card-title" }, [`Заявки на наставничество (${pending.length})`])]);
       pending.forEach(p => {
-        const row = el("div", { style: "display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border);" }, [
+        const row = el("div", { class: "studio-request" }, [
           avatarNode(p, "sm"),
           el("div", { style: "flex:1;" }, [el("b", { style: "font-size:14px;" }, [p.fullName]), el("div", { style: "font-size:12px; color:var(--ink-faint);" }, [p.subject + " · " + (p.region || "без региона")])]),
         ]);
@@ -663,7 +729,8 @@
   }
 
   async function renderAdminDashboard(main, user) {
-    topbar(main, "Панель администратора", user.school || "");
+    studioGreeting(main, "Кабинет администратора", "Управление платформой", user.school || "Управляйте пользователями, организациями и каталогом мероприятий.");
+    studioFeature(main, { label: "Администрирование", title: "Педагоги и наставники", description: "Найдите участника, проверьте его роль или откройте профиль.", view: "users", action: "Открыть пользователей", motif: "building" });
     const [teachers, mentors, events] = await Promise.all([API.listUsers("user"), API.listUsers("mentor"), API.listEvents()]);
     const grid = el("div", { class: "grid-4" });
     grid.appendChild(statTile("purple", "Молодых педагогов", String(teachers.length)));
@@ -2726,15 +2793,17 @@
 
   /* =========================== BOOT =========================== */
   window.addEventListener("hashchange", () => {
-    const hash = location.hash.replace("#/", "");
-    if (hash && API.isLoggedIn()) {
-      const nextView = hash.split("/")[0];
-      const nextSub = hash.split("/")[1] || null;
-      if (nextView === currentView && nextSub === currentSub) return;
-      currentView = nextView;
-      currentSub = nextSub;
-      renderMain();
-    }
+    if (!API.isLoggedIn() || !$("#mainArea")) return;
+    const [view, sub] = location.hash.replace(/^#\/?/, "").split("/");
+    const user = API.getCurUser();
+    const allowed = (NAV[user?.role] || NAV.user).some(item => item.id === view);
+    const onboarding = user?.role === "user" && !API.hasScores(user);
+    const nextView = onboarding && view !== "profile" ? "assistant" : allowed ? view : "dashboard";
+    const nextSub = nextView === view ? sub || null : null;
+    if (nextView === currentView && nextSub === currentSub) return;
+    currentView = nextView;
+    currentSub = nextSub;
+    showRoute();
   });
 
   document.addEventListener("DOMContentLoaded", async () => {

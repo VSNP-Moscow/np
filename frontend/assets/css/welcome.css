@@ -1,0 +1,387 @@
+/* Hallmark · editorial split · pre-emit critique: P4 H5 E4 S5 R5 V4 */
+#landing {
+  --welcome-paper: #faf8f1;
+  --welcome-white: #fffefa;
+  --welcome-ink: #1b382d;
+  --welcome-muted: #526458;
+  --welcome-green: #285843;
+  --welcome-deep: #173c2c;
+  --welcome-mint: #e4efe3;
+  --welcome-mint-deep: #cfe2d1;
+  --welcome-gold: #eedba6;
+  --welcome-line: #d7dfd1;
+  --welcome-field-line: #b6c4b8;
+  --welcome-map-line: #b9d1be;
+  --welcome-error: #8a3026;
+  --welcome-error-paper: #faeae4;
+  --welcome-shadow: 0 18px 56px rgba(27, 56, 45, .09), 0 3px 8px rgba(27, 56, 45, .04);
+  --welcome-serif: Georgia, 'Times New Roman', serif;
+  --welcome-sans: var(--font-body, system-ui);
+  --welcome-display: var(--font-display, system-ui);
+  --welcome-gutter: clamp(18px, 4vw, 56px);
+  --welcome-width: min(calc(100% - var(--welcome-gutter) * 2), 1200px);
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  min-height: 100dvh;
+  background: var(--welcome-paper);
+  color: var(--welcome-ink);
+  font-family: var(--welcome-sans);
+}
+
+#landing > :is(.auth-home-header, .auth-home-main, .quick-access, .auth-home-footer) {
+  width: var(--welcome-width);
+  margin-inline: auto;
+}
+
+#landing .auth-home-header {
+  min-height: 82px;
+  border-color: var(--welcome-line);
+  gap: 20px;
+}
+
+#landing .auth-home-header .brand {
+  color: var(--welcome-ink);
+  gap: 12px;
+  font-family: var(--welcome-display);
+  font-size: clamp(16px, 2vw, 21px);
+  letter-spacing: -.025em;
+}
+
+#landing .auth-home-header .brand-mark {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--welcome-deep);
+  color: var(--welcome-mint-deep);
+  box-shadow: none;
+}
+
+#landing .welcome-needle { fill: var(--welcome-gold); }
+
+#landing .auth-home-status,
+#landing .auth-intro-kicker,
+#landing .quick-access-head span {
+  color: var(--welcome-green);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .115em;
+  text-transform: uppercase;
+}
+
+#landing .auth-home-main {
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 420px);
+  grid-template-areas: 'intro auth' 'route auth';
+  gap: 22px clamp(36px, 6vw, 96px);
+  align-content: center;
+  align-items: start;
+  padding: clamp(44px, 6vw, 86px) 0 clamp(44px, 5vw, 70px);
+}
+
+#landing .auth-intro {
+  grid-area: intro;
+  max-width: none;
+  min-width: 0;
+}
+
+#landing .auth-intro-kicker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 17px;
+}
+
+#landing .auth-intro-kicker::before {
+  flex: 0 0 17px;
+  height: 2px;
+  content: '';
+  background: var(--welcome-green);
+}
+
+#landing .auth-intro h1,
+#landing .auth-card-head h2,
+#landing .quick-access-head h2 {
+  color: var(--welcome-ink);
+  font-family: var(--welcome-serif);
+  font-weight: 400;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+
+#landing .auth-intro h1 {
+  max-width: none;
+  font-size: clamp(48px, 5.85vw, 89px);
+  line-height: .96;
+  letter-spacing: -.052em;
+}
+
+#landing .auth-intro h1 span {
+  display: block;
+  color: var(--welcome-green);
+}
+
+#landing .auth-intro > p {
+  max-width: 48ch;
+  margin-top: 21px;
+  color: var(--welcome-muted);
+  font-size: clamp(15px, 1.4vw, 17px);
+  line-height: 1.65;
+}
+
+#landing .welcome-route {
+  grid-area: route;
+  min-width: 0;
+}
+
+#landing .welcome-map {
+  position: relative;
+  margin: 0;
+  overflow: clip;
+  border: 1px solid var(--welcome-line);
+  border-radius: 16px;
+  background: var(--welcome-mint);
+}
+
+#landing .welcome-map svg { width: 100%; height: auto; }
+#landing .welcome-map-grid { stroke: var(--welcome-map-line); }
+
+#landing .welcome-map-trail {
+  stroke: var(--welcome-green);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 4 7;
+}
+
+#landing .welcome-map-point {
+  fill: var(--welcome-gold);
+  stroke: var(--welcome-green);
+  stroke-width: 1.5;
+}
+
+#landing .welcome-map-dial { fill: var(--welcome-deep); }
+#landing .welcome-map-marks { stroke: var(--welcome-mint-deep); stroke-linecap: round; }
+#landing .welcome-map-center { fill: var(--welcome-deep); }
+
+#landing .welcome-map figcaption {
+  position: absolute;
+  inset: auto auto 10px 12px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--welcome-mint);
+  color: var(--welcome-green);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+#landing .auth-benefits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 15px 0 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+#landing .auth-benefits li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--welcome-line);
+}
+
+#landing .auth-benefits b { color: var(--welcome-ink); font-size: 13px; }
+#landing .auth-benefits span { color: var(--welcome-muted); font-size: 12px; line-height: 1.45; }
+
+#landing .auth-panel {
+  grid-area: auth;
+  align-self: center;
+  min-width: 0;
+}
+
+#landing .auth-panel .auth-card {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: clamp(24px, 3.2vw, 42px);
+  border: 1px solid var(--welcome-line);
+  border-radius: 24px;
+  background: var(--welcome-white);
+  box-shadow: var(--welcome-shadow);
+}
+
+#landing .auth-card-head { margin-bottom: 22px; }
+#landing .auth-card-head h2 { font-size: clamp(30px, 3vw, 42px); line-height: 1.08; letter-spacing: -.042em; }
+#landing .auth-card-head p { margin-top: 7px; color: var(--welcome-muted); font-size: 13px; }
+#landing .auth-panel h3 { margin-bottom: 12px; color: var(--welcome-ink); font-size: 18px; }
+
+#landing .auth-tabs {
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--welcome-mint);
+}
+
+#landing .auth-tabs button {
+  min-height: 44px;
+  padding: 7px 5px;
+  border-radius: 9px;
+  background: none;
+  color: var(--welcome-green);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+#landing .auth-tabs button.active {
+  background: var(--welcome-white);
+  color: var(--welcome-ink);
+  box-shadow: 0 0 0 1px var(--welcome-line);
+}
+
+#landing .auth-panel .grid-2 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
+#landing .auth-panel .field { min-width: 0; margin-bottom: 15px; }
+#landing .auth-panel .field label { color: var(--welcome-ink); font-size: 13px; }
+
+#landing .auth-panel .field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding-inline: 12px;
+  border: 1px solid var(--welcome-field-line);
+  border-radius: 9px;
+  background: var(--welcome-paper);
+  color: var(--welcome-ink);
+  font-family: var(--welcome-sans);
+  font-size: 16px;
+  scroll-margin-block: 20px;
+}
+
+#landing .auth-panel input::placeholder { color: var(--welcome-muted); opacity: 1; }
+#landing .auth-panel .field :is(input, select):focus {
+  border-color: var(--welcome-green);
+  background: var(--welcome-white);
+  box-shadow: 0 0 0 3px var(--welcome-mint-deep);
+}
+
+#landing .auth-panel .field input:readonly { background: var(--welcome-mint); }
+#landing .form-hint { color: var(--welcome-muted); }
+#landing .welcome-region-hint { margin: -7px 0 14px; text-align: left; }
+#landing .form-error { background: var(--welcome-error-paper); color: var(--welcome-error); }
+#landing .form-success { background: var(--welcome-mint); color: var(--welcome-deep); }
+
+#landing .auth-panel .btn-primary {
+  min-height: 50px;
+  border-radius: 10px;
+  background: var(--welcome-deep);
+  color: var(--welcome-white);
+  box-shadow: none;
+}
+
+#landing .auth-panel .link-button {
+  min-height: 44px;
+  margin-top: 4px;
+  border-radius: 9px;
+  color: var(--welcome-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#landing :is(button, input, select):focus-visible {
+  outline: 2px solid var(--welcome-green);
+  outline-offset: 2px;
+}
+
+#landing button:disabled { opacity: .6; cursor: not-allowed; }
+#landing .auth-panel .btn-primary:active { transform: translateY(1px); }
+
+#landing .quick-access {
+  padding: 28px 0 40px;
+  border-color: var(--welcome-line);
+}
+
+#landing .quick-access-head { gap: 16px 30px; }
+#landing .quick-access-head h2 { margin-top: 5px; font-size: clamp(26px, 2.7vw, 37px); letter-spacing: -.035em; }
+#landing .quick-access-head p { color: var(--welcome-muted); }
+#landing .quick-access .accounts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+#landing .quick-access .account-card {
+  position: relative;
+  min-height: 126px;
+  min-width: 0;
+  padding: 16px 36px 16px 16px;
+  border: 1px solid var(--welcome-line);
+  border-radius: 13px;
+  background: var(--welcome-white);
+  color: var(--welcome-ink);
+  text-align: left;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+#landing .account-card::after {
+  position: absolute;
+  top: 21px;
+  right: 17px;
+  width: 8px;
+  height: 8px;
+  border-top: 1.5px solid var(--welcome-green);
+  border-right: 1.5px solid var(--welcome-green);
+  content: '';
+}
+
+#landing .account-card .badge {
+  border: 0;
+  background: var(--welcome-mint);
+  color: var(--welcome-deep);
+}
+
+#landing .account-card .badge-yellow { background: var(--welcome-gold); }
+#landing .account-card h5 { margin: 8px 0 2px; color: var(--welcome-ink); font-size: 16px; }
+#landing .account-card p { margin-top: 3px; color: var(--welcome-muted); }
+#landing .account-card-desc { font-family: var(--welcome-sans); }
+
+#landing .auth-home-footer {
+  padding: 16px 0 20px;
+  border-color: var(--welcome-line);
+  color: var(--welcome-muted);
+  text-align: left;
+}
+
+@media (hover: hover) {
+  #landing .auth-panel .btn-primary:not(:disabled):hover { background: var(--welcome-green); transform: none; }
+  #landing .auth-tabs button:not(.active):hover,
+  #landing .auth-panel .link-button:hover { background: var(--welcome-mint-deep); }
+  #landing .quick-access .account-card:hover { border-color: var(--welcome-green); background: var(--welcome-mint); }
+}
+
+@media (max-width: 880px) {
+  #landing { --welcome-width: min(calc(100% - var(--welcome-gutter) * 2), 620px); }
+  #landing .auth-home-header { min-height: 66px; }
+  #landing .auth-home-status { display: none; }
+  #landing .auth-home-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'intro' 'auth' 'route';
+    gap: 24px;
+    padding: 28px 0 32px;
+  }
+  #landing .auth-intro-kicker { margin-bottom: 12px; }
+  #landing .auth-intro h1 { font-size: clamp(36px, 7.6vw, 60px); }
+  #landing .auth-intro > p { margin-top: 12px; }
+  #landing .quick-access-head { display: grid; gap: 8px; }
+  #landing .quick-access-head p { text-align: left; }
+  #landing .quick-access .accounts-grid { grid-template-columns: minmax(0, 1fr); }
+  #landing .quick-access .account-card { min-height: 0; }
+}
+
+@media (max-width: 410px) {
+  #landing .auth-panel .auth-card { padding: 20px; border-radius: 19px; }
+  #landing .auth-panel .grid-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #landing .welcome-map figcaption { inset: auto auto 4px 5px; font-size: 9px; }
+  #landing .auth-benefits { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  #landing .auth-benefits li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; padding-top: 7px; }
+}

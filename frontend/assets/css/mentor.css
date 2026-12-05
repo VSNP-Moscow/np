@@ -1,4 +1,30 @@
 /* Workspace and welcome share the same paper, ink and map palette. */
+.avatar:not(:has(img)) { background: var(--welcome-green); color: var(--welcome-white); }
+.avatar img { display: block; }
+
+/* Portfolio uses the same calm editorial language as the welcome screen. */
+.shell .portfolio-cover { position: relative; overflow: hidden; min-height: 0; gap: 20px; padding: clamp(20px, 4vw, 36px); border: 1px solid var(--welcome-line); border-radius: 18px; background: var(--welcome-mint); box-shadow: none; }
+.shell .portfolio-cover::before { content: ""; position: absolute; width: 280px; height: 280px; right: -80px; top: -150px; border: 1px solid rgba(228,239,227,.25); border-radius: 50%; box-shadow: 0 0 0 28px rgba(228,239,227,.07), 0 0 0 56px rgba(228,239,227,.05); }
+.shell .portfolio-cover::after { display: none; }
+.shell .portfolio-cover h2 { max-width: 720px; margin: 12px 0 8px; color: var(--welcome-deep); font: 400 clamp(1.8rem, 4vw, 3rem)/1.04 var(--welcome-serif); overflow-wrap: anywhere; }
+.shell .portfolio-cover p { color: var(--welcome-muted); }
+.shell .portfolio-kicker { color: var(--welcome-green); }
+.shell .portfolio-stage { width: auto; height: auto; padding: 10px 14px; align-self: flex-start; flex-direction: row; gap: 6px; border: 1px solid var(--welcome-map-line); border-radius: 999px; background: var(--welcome-white); color: var(--welcome-deep); white-space: nowrap; }
+.shell .portfolio-cover p, .shell .portfolio-item-body { overflow-wrap: anywhere; }
+.shell .portfolio-stage b, .shell .portfolio-stage span { margin: 0; font: 700 .8rem/1.2 var(--font-body); text-transform: none; }
+.shell .portfolio-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--welcome-line); border-radius: 14px; background: var(--welcome-line); }
+.portfolio-metrics > div { display: flex; flex-direction: column-reverse; gap: 4px; padding: 14px clamp(10px, 2vw, 22px); background: var(--welcome-white); }
+.portfolio-metrics dt { color: var(--welcome-muted); font-size: .83rem; overflow-wrap: anywhere; }
+.portfolio-metrics dd { margin: 0; color: var(--welcome-ink); font: 400 1.8rem/1 var(--welcome-serif); }
+.shell .avatar.portfolio-avatar { border-color: var(--welcome-gold); background: var(--welcome-green); }
+.shell .portfolio-item { background: var(--welcome-white); border-color: var(--welcome-line); box-shadow: 0 6px 18px rgba(27,56,45,.05); }
+.shell .portfolio-item-mark { background: var(--welcome-mint); color: var(--welcome-deep); }
+@media (max-width: 760px) {
+  .shell .portfolio-cover { padding: 20px; }
+  .shell .portfolio-cover h2 { font-size: clamp(1.65rem, 8vw, 2.2rem); }
+  .shell .portfolio-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .shell {
   --atlas-paper: var(--welcome-paper);
   --atlas-white: var(--welcome-white);

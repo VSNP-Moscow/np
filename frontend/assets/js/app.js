@@ -27,7 +27,6 @@
     setTimeout(() => t.remove(), 3800);
   }
   function apiErr(e) { toast(e.message || "Что-то пошло не так", true); console.error(e); }
-  const COLOR_HEX = { purple: "var(--purple)", magenta: "var(--magenta)", yellow: "var(--yellow)", green: "var(--green)" };
 
   /* =========================== LANDING =========================== */
   function renderLandingStatics() {
@@ -512,9 +511,7 @@
 
   function avatarNode(user, size) {
     const children = user?.hasAvatar ? [el("img", { src: API.avatarUrl(user), alt: "" })] : [API.initials(user)];
-    const a = el("div", { class: "avatar" + (size ? " " + size : "") }, children);
-    a.style.background = COLOR_HEX[user.avatarColor || "purple"];
-    return a;
+    return el("div", { class: "avatar" + (size ? " " + size : ""), "aria-hidden": "true" }, children);
   }
 
   async function renderMain() {
@@ -2692,7 +2689,7 @@
     const portfolioIdentity = el("div", { class: "portfolio-identity" }, [
       avatarNode(user, "portfolio-avatar"),
       el("div", { class: "portfolio-cover-copy" }, [
-        el("span", { class: "portfolio-kicker" }, ["ЦИФРОВОЕ ПОРТФОЛИО · ЭТАП 6"]),
+        el("span", { class: "portfolio-kicker" }, ["ЦИФРОВОЕ ПОРТФОЛИО"]),
         el("h2", {}, [portfolio.profile.fullName]),
         el("p", {}, [`${portfolio.profile.subject} · ${portfolio.profile.school} · ${portfolio.profile.region}`]),
       ]),
@@ -2703,8 +2700,8 @@
     ]);
     main.appendChild(cover);
 
-    const metrics = el("div", { class: "grid-4 portfolio-metrics" });
-    [["green", "Мероприятий", portfolio.metrics.completedEvents], ["magenta", "Отчётов", portfolio.metrics.submittedReports], ["yellow", "Заданий", portfolio.metrics.completedAssignments], ["purple", "Материалов", portfolio.metrics.portfolioItems]].forEach(([color, label, value]) => metrics.appendChild(statTile(color, label, String(value))));
+    const metrics = el("dl", { class: "portfolio-metrics", "aria-label": "Результаты развития" });
+    [["Мероприятия", portfolio.metrics.completedEvents], ["Отчёты", portfolio.metrics.submittedReports], ["Задания", portfolio.metrics.completedAssignments], ["Материалы", portfolio.metrics.portfolioItems]].forEach(([label, value]) => metrics.appendChild(el("div", {}, [el("dt", {}, [label]), el("dd", {}, [String(value)])])));
     main.appendChild(metrics);
 
     const overview = el("div", { class: "grid-2 portfolio-overview" });

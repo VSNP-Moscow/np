@@ -1,0 +1,63 @@
+/* Workspace and welcome share the same paper, ink and map palette. */
+.shell {
+  --atlas-paper: var(--welcome-paper);
+  --atlas-white: var(--welcome-white);
+  --atlas-ink: var(--welcome-ink);
+  --atlas-muted: var(--welcome-muted);
+  --atlas-blue: var(--welcome-green);
+  --atlas-deep: var(--welcome-deep);
+  --atlas-wash: var(--welcome-mint);
+  --atlas-rule: var(--welcome-line);
+  --atlas-gold: var(--welcome-gold);
+  --atlas-gold-pale: var(--welcome-gold);
+  --atlas-display: var(--welcome-serif);
+  --purple: var(--welcome-green);
+  --purple-ink: var(--welcome-deep);
+  --purple-pastel: var(--welcome-mint);
+  --surface: var(--welcome-white);
+}
+.shell :is(.card, .tabbar, .mobile-topbar, .studio-section, .studio-progress) { background: var(--welcome-white); }
+.shell .studio-feature { background: linear-gradient(110deg, var(--welcome-mint), var(--welcome-paper)); }
+.shell .studio-motif { border-color: var(--welcome-map-line); }
+.shell .studio-motif::before, .shell .studio-motif::after { background: var(--welcome-map-line); }
+.shell .mentor-dialog {
+  height: max(440px, calc(100dvh - 105px)); width: min(100%, 850px); margin-inline: auto;
+  padding: 0; overflow: hidden; background: var(--welcome-white);
+}
+.mentor-dialog-head { display: flex; align-items: center; flex: none; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--welcome-line); }
+.mentor-dialog-head h1 { font: 400 clamp(1.35rem, 3vw, 2.25rem)/1.08 var(--welcome-serif); margin: 0; }
+.mentor-dialog-head p { margin: 4px 0 0; color: var(--welcome-muted); font-size: .82rem; }
+.mentor-dialog-mark { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: var(--welcome-deep); background: var(--welcome-gold); }
+.shell .mentor-dialog .chat-scroll { padding: clamp(12px, 3vw, 26px); overscroll-behavior: contain; gap: 14px; }
+.mentor-dialog .dialog-message { display: grid; min-width: 0; }
+.mentor-dialog .dialog-message.outgoing { justify-items: end; }
+.mentor-dialog .msg-row { width: fit-content; max-width: min(100%, 66ch); }
+.mentor-dialog .msg-row.me { max-width: 88%; }
+.mentor-dialog .msg-bubble { min-width: 0; font-size: .96rem; }
+.mentor-dialog .msg-chips { margin-inline-start: 42px; min-width: 0; }
+.mentor-dialog .msg-chips button { white-space: normal; }
+.mentor-dialog .diagnostic-progress { flex: none; margin: 8px 14px 0; }
+.mentor-suggestions { flex: none; margin: 0 16px; border-top: 1px solid var(--welcome-line); }
+.mentor-suggestions summary { cursor: pointer; min-height: 44px; padding-block: 11px; color: var(--welcome-green); font-size: .85rem; font-weight: 700; }
+.mentor-suggestions .chat-quick { overflow: auto; max-height: min(145px, 18dvh); padding: 0 2px 6px; }
+.mentor-suggestions button { min-height: 44px; }
+.shell .mentor-dialog .chat-input-bar { flex: none; align-items: end; padding: 7px; margin: 2px 14px 12px; background: var(--welcome-paper); }
+.mentor-dialog textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 110px; field-sizing: content; resize: none; border: 0; padding: 10px 8px; background: transparent; color: var(--welcome-ink); font: inherit; font-size: 16px; line-height: 1.4; }
+.mentor-dialog textarea:focus { outline: none; }
+.mentor-dialog .chat-send { display: grid; place-items: center; border-radius: 11px; }
+.mentor-send-error { color: var(--welcome-error); background: var(--welcome-error-paper); padding: 8px 12px; border-radius: 8px; margin: 0; }
+@media (max-width: 760px) {
+  body:has(.shell:not(.hidden) .mentor-chat-view) { overflow: hidden; }
+  .shell:has(.mentor-chat-view) .mobile-topbar { display: none; }
+  .shell:has(.mentor-chat-view) .main { padding: 0; }
+  .shell .mentor-dialog { position: fixed; inset: 0 0 auto; height: calc(var(--mentor-viewport, 100dvh) - 57px - env(safe-area-inset-bottom)); width: 100%; border: none; border-radius: 0; }
+  .mentor-dialog-head { padding: calc(10px + env(safe-area-inset-top)) 12px 10px; }
+  .mentor-dialog-head p { font-size: .75rem; }
+  .mentor-dialog-mark { width: 36px; height: 36px; }
+  .mentor-dialog .msg-avatar { width: 26px; height: 26px; }
+  .mentor-dialog .msg-row { gap: 6px; }
+  .mentor-dialog .msg-chips { margin-inline-start: 32px; }
+  .mentor-dialog .msg-bubble { padding: 9px 11px; }
+  .shell .mentor-keyboard .mentor-dialog { top: var(--mentor-offset, 0px); height: var(--mentor-viewport); }
+  .shell:has(.mentor-keyboard) .tabbar, .mentor-keyboard .mentor-suggestions { display: none; }
+}

@@ -1,5 +1,5 @@
 /* Hallmark · editorial split · pre-emit critique: P4 H5 E4 S5 R5 V4 */
-#landing {
+:root {
   --welcome-paper: #faf8f1;
   --welcome-white: #fffefa;
   --welcome-ink: #1b382d;
@@ -18,6 +18,9 @@
   --welcome-serif: Georgia, 'Times New Roman', serif;
   --welcome-sans: var(--font-body, system-ui);
   --welcome-display: var(--font-display, system-ui);
+}
+
+#landing {
   --welcome-gutter: clamp(18px, 4vw, 56px);
   --welcome-width: min(calc(100% - var(--welcome-gutter) * 2), 1200px);
   display: grid;

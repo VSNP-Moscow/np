@@ -260,6 +260,7 @@
   let notificationPollTimer = null;
   let lastUnreadCount = 0;
   let renderEpoch = 0;
+  let disposeChatViewport = null;
 
   async function enterApp() {
     $("#landing").classList.add("hidden");
@@ -298,6 +299,8 @@
   }
 
   function logout() {
+    disposeChatViewport?.();
+    disposeChatViewport = null;
     clearInterval(chatPollTimer);
     clearInterval(notificationPollTimer);
     API.logout();
@@ -510,6 +513,8 @@
   }
 
   async function renderMain() {
+    disposeChatViewport?.();
+    disposeChatViewport = null;
     const epoch = ++renderEpoch;
     clearInterval(chatPollTimer);
     chatPollTimer = null;
@@ -521,7 +526,7 @@
       currentView = "assistant"; currentSub = null; location.hash = "/assistant";
     }
     mainArea.innerHTML = "";
-    const main = el("div", { class: "view-root" });
+    const main = el("div", { class: "view-root" + (currentView === "assistant" ? " mentor-chat-view" : "") });
     mainArea.appendChild(main);
     main.appendChild(el("div", { class: "empty-state" }, [el("div", { class: "typing-dots" }, [el("span"), el("span"), el("span")])]));
 
@@ -758,10 +763,12 @@
 
   async function renderAssistant(main, user) {
     const onboarding = user.role === "user" && !API.hasScores(user);
-    topbar(main, onboarding ? "Стартовая диагностика" : "ИИ-ассистент пары", onboarding ? "Обязательный первый шаг · отвечайте своими словами" : "ИИ предлагает изменения, наставник проверяет и утверждает");
-
-    const shellDiv = el("div", { class: "chat-shell" });
-    const scroll = el("div", { class: "chat-scroll", id: "chatScroll" });
+    const shellDiv = el("section", { class: "chat-shell mentor-dialog" });
+    shellDiv.appendChild(el("header", { class: "mentor-dialog-head" }, [
+      el("span", { class: "mentor-dialog-mark", "aria-hidden": "true" }, [appIcon("compass", 22)]),
+      el("div", {}, [el("h1", {}, [onboarding ? "Стартовая диагностика" : "ИИ-наставник"]), el("p", {}, [onboarding ? "Отвечайте своими словами" : "Поможет разобраться и наметить следующий шаг"])]),
+    ]));
+    const scroll = el("div", { class: "chat-scroll", id: "chatScroll", role: "log", "aria-label": "История диалога", tabindex: "0" });
     shellDiv.appendChild(scroll);
     main.appendChild(shellDiv);
 
@@ -789,28 +796,63 @@
       history.forEach(m => scroll.appendChild(renderMsg(m)));
     }
 
-    const quickRow = el("div", { class: "chat-quick", id: "chatQuick" });
+    const quickRow = el("details", { class: "mentor-suggestions", id: "chatQuick" }, [el("summary", {}, ["Подсказки для диалога"])]);
+    const suggestions = el("div", { class: "chat-quick" });
+    quickRow.appendChild(suggestions);
     if (!diagActive && API.hasScores(user)) {
       const actions = await API.quickActions();
       actions.forEach(q => {
         const chip = el("button", { class: "chip" }, [q.label]);
-        chip.addEventListener("click", () => sendFromUser(user, q.prompt, scroll, q.id === "map"));
-        quickRow.appendChild(chip);
+        chip.addEventListener("click", () => { quickRow.open = false; sendFromUser(user, q.prompt, scroll, q.id === "map"); });
+        suggestions.appendChild(chip);
       });
       const redo = el("button", { class: "chip" }, ["Пройти диагностику заново"]);
       redo.addEventListener("click", () => beginDiagnostic(user, scroll));
-      quickRow.appendChild(redo);
+      suggestions.appendChild(redo);
+      shellDiv.appendChild(quickRow);
     }
-    shellDiv.appendChild(quickRow);
 
-    const inputBar = el("div", { class: "chat-input-bar" });
-    const input = el("input", { type: "text", placeholder: diagActive ? "Ответьте своими словами…" : "Спросите что угодно, например: как справиться с шумным классом?" });
-    const sendBtn = el("button", { class: "chat-send", "aria-label": "Отправить" }, [appIcon("send", 18)]);
-    const doSend = () => { const v = input.value.trim(); if (!v) return; input.value = ""; sendFromUser(user, v, scroll); };
-    sendBtn.addEventListener("click", doSend);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") doSend(); });
-    inputBar.appendChild(input); inputBar.appendChild(sendBtn);
+    const inputBar = el("form", { class: "chat-input-bar" });
+    const input = el("textarea", { rows: "1", placeholder: diagActive ? "Ваш ответ…" : "Напишите сообщение…", "aria-label": "Сообщение ИИ-наставнику" });
+    const sendBtn = el("button", { type: "submit", class: "chat-send", "aria-label": "Отправить" }, [appIcon("send", 18)]);
+    sendBtn.disabled = true;
+    sendBtn.addEventListener("pointerdown", e => { if (document.activeElement === input) e.preventDefault(); });
+    input.addEventListener("input", () => { sendBtn.disabled = !input.value.trim(); });
+    inputBar.addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text || scroll.dataset.sending) return;
+      input.value = "";
+      sendBtn.disabled = true;
+      quickRow.open = false;
+      if (!await sendFromUser(user, text, scroll) && !input.value) input.value = text;
+      sendBtn.disabled = !input.value.trim();
+    });
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); inputBar.requestSubmit(); }
+    });
+    inputBar.append(input, sendBtn);
     shellDiv.appendChild(inputBar);
+    if (!main.isConnected) return;
+    const viewport = window.visualViewport;
+    const resizeDialog = () => {
+      if (!viewport || viewport.scale !== 1) return;
+      const keyboard = innerHeight - viewport.height > 100 && document.activeElement === input;
+      const nearEnd = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 50;
+      main.classList.toggle("mentor-keyboard", keyboard);
+      main.style.setProperty("--mentor-viewport", `${viewport.height}px`);
+      main.style.setProperty("--mentor-offset", `${viewport.offsetTop}px`);
+      if (nearEnd) scroll.scrollTop = scroll.scrollHeight;
+    };
+    viewport?.addEventListener("resize", resizeDialog);
+    viewport?.addEventListener("scroll", resizeDialog);
+    input.addEventListener("focus", resizeDialog);
+    input.addEventListener("blur", resizeDialog);
+    disposeChatViewport = () => {
+      viewport?.removeEventListener("resize", resizeDialog);
+      viewport?.removeEventListener("scroll", resizeDialog);
+    };
+    resizeDialog();
     scroll.scrollTop = scroll.scrollHeight;
   }
 
@@ -865,7 +907,7 @@
     const row = el("div", { class: "msg-row " + (m.role === "user" ? "me" : "ai") });
     if (m.role !== "user") row.appendChild(el("div", { class: "msg-avatar ai" }, [appIcon("bot", 17)]));
     row.appendChild(el("div", { class: "msg-bubble", html: mdLite(m.text) }));
-    const wrap = el("div", {}, [row]);
+    const wrap = el("div", { class: `dialog-message ${m.role === "user" ? "outgoing" : "incoming"}` }, [row]);
     if (!diagnosticActiveFlag && m.chips && m.chips.length) {
       const chipsWrap = el("div", { class: "msg-chips" });
       m.chips.forEach(c => {
@@ -886,7 +928,10 @@
   }
 
   async function sendFromUser(user, text, scroll, isRoadmapAction) {
-    scroll.appendChild(renderMsg({ role: "user", text }));
+    if (!scroll || scroll.dataset.sending) return false;
+    scroll.dataset.sending = "true";
+    const outgoing = renderMsg({ role: "user", text });
+    scroll.appendChild(outgoing);
     scroll.scrollTop = scroll.scrollHeight;
 
     const wasDiagnosticActive = diagnosticActiveFlag;
@@ -919,9 +964,15 @@
         msgs.forEach(m => scroll.appendChild(renderMsg(m)));
         scroll.scrollTop = scroll.scrollHeight;
       }
+      return true;
     } catch (e) {
       typing.remove();
-      scroll.appendChild(renderMsg({ role: "ai", text: "Не удалось получить ответ: " + e.message }));
+      outgoing.remove();
+      scroll.appendChild(el("p", { class: "mentor-send-error", role: "status" }, ["Не удалось получить ответ. Попробуйте ещё раз."]));
+      scroll.scrollTop = scroll.scrollHeight;
+      return false;
+    } finally {
+      delete scroll.dataset.sending;
     }
   }
 

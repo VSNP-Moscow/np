@@ -394,6 +394,11 @@
     const foot = el("div", { class: "nav-foot" });
     const logoutLink = el("button", { type: "button", class: "nav-link" }, [el("span", { class: "ic" }, [appIcon("logout", 19)]), "Выйти"]);
     logoutLink.addEventListener("click", logout);
+    const themeControl = $("#welcomeTheme")?.cloneNode(true);
+    if (themeControl && window.npThemeControl) {
+      themeControl.id = "cabinetTheme";
+      foot.appendChild(window.npThemeControl(themeControl));
+    }
     foot.appendChild(logoutLink);
     sidebar.appendChild(foot);
 

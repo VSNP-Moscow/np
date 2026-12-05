@@ -46,6 +46,13 @@
 .mentor-dialog textarea:focus { outline: none; }
 .mentor-dialog .chat-send { display: grid; place-items: center; border-radius: 11px; }
 .mentor-send-error { color: var(--welcome-error); background: var(--welcome-error-paper); padding: 8px 12px; border-radius: 8px; margin: 0; }
+.shell .mentor-requests { margin-block: 16px; border-color: var(--welcome-gold); }
+.mentor-requests .mentor-request-person { flex: 1; min-width: min(100%, 9rem); overflow-wrap: anywhere; }
+.mentor-request-person div { color: var(--welcome-muted); font-size: .85rem; }
+.mentor-request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mentor-request-actions .btn { min-height: 44px; }
+.mentor-request-feedback { flex-basis: 100%; color: var(--welcome-muted); margin: 0; font-size: .9rem; }
+.mentor-request-feedback:empty { height: 0; margin-top: -10px; }
 @media (max-width: 760px) {
   body:has(.shell:not(.hidden) .mentor-chat-view) { overflow: hidden; }
   .shell:has(.mentor-chat-view) .mobile-topbar { display: none; }

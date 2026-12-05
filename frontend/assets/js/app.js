@@ -704,27 +704,50 @@
     grid.appendChild(statTile("green", "Мероприятий в каталоге", String(events.length)));
     main.appendChild(grid);
 
-    if (pending.length) {
-      const pCard = el("div", { class: "card", style: "margin-top:18px; border-color:var(--yellow-pastel-2);" }, [el("div", { class: "card-title" }, [`Заявки на наставничество (${pending.length})`])]);
-      pending.forEach(p => {
-        const row = el("div", { class: "studio-request" }, [
-          avatarNode(p, "sm"),
-          el("div", { style: "flex:1;" }, [el("b", { style: "font-size:14px;" }, [p.fullName]), el("div", { style: "font-size:12px; color:var(--ink-faint);" }, [p.subject + " · " + (p.region || "без региона")])]),
-        ]);
-        const ok = el("button", { class: "btn btn-primary btn-sm" }, ["Принять"]);
-        ok.addEventListener("click", async () => { await API.confirmMentee(p.id); renderMain(); toast("Пара создана"); });
-        const no = el("button", { class: "btn btn-ghost btn-sm" }, ["Отклонить"]);
-        no.addEventListener("click", async () => { await API.declineMentee(p.id); renderMain(); });
-        row.appendChild(ok); row.appendChild(no);
-        pCard.appendChild(row);
-      });
-      main.appendChild(pCard);
-    }
+    if (pending.length) main.appendChild(mentorRequestsCard(pending));
 
     const card = el("div", { class: "card", style: "margin-top:18px;" }, [el("div", { class: "card-title" }, ["Мои подопечные"])]);
     if (!mentees.length) card.appendChild(el("p", { style: "color:var(--ink-soft); font-size:13.5px;" }, ["Педагоги пока не закреплены за вами."]));
     mentees.forEach(m => card.appendChild(menteeRow(m, () => go("mentees", m.id))));
     main.appendChild(card);
+  }
+
+  function mentorRequestsCard(pending, detail = false) {
+    const card = el("section", { class: "card mentor-requests" }, [
+      el("h2", { class: "card-title" }, [detail ? "Заявка на наставничество" : `Заявки на наставничество (${pending.length})`]),
+    ]);
+    pending.forEach(p => {
+      const row = el("div", { class: "studio-request" }, [
+        avatarNode(p, "sm"),
+        el("div", { class: "mentor-request-person" }, [el("b", {}, [p.fullName]), el("div", {}, [[p.subject, p.region].filter(Boolean).join(" · ") || "Педагог"])]),
+      ]);
+      const ok = el("button", { class: "btn btn-primary btn-sm", type: "button" }, ["Принять"]);
+      const no = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, ["Отклонить"]);
+      const feedback = el("p", { class: "mentor-request-feedback", role: "status" });
+      const decide = async accept => {
+        ok.disabled = no.disabled = true;
+        feedback.textContent = accept ? "Принимаем заявку…" : "Отклоняем заявку…";
+        try {
+          if (accept) await API.confirmMentee(p.id);
+          else await API.declineMentee(p.id);
+        } catch (error) {
+          feedback.textContent = error.status === 404
+            ? "Заявка больше недоступна. Обновите страницу, чтобы увидеть её статус."
+            : (error.message || "Не удалось обработать заявку.") + " Попробуйте ещё раз.";
+          ok.disabled = no.disabled = false;
+          return;
+        }
+        toast(accept ? "Заявка принята" : "Заявка отклонена");
+        if (!card.isConnected) return;
+        if (detail && !accept) await go("mentees");
+        else await renderMain();
+      };
+      ok.addEventListener("click", () => decide(true));
+      no.addEventListener("click", () => decide(false));
+      row.append(el("div", { class: "mentor-request-actions" }, [ok, no]), feedback);
+      card.appendChild(row);
+    });
+    return card;
   }
 
   function menteeRow(m, onClick) {
@@ -1867,12 +1890,22 @@
 
   /* =========================== MENTEES (for mentor role) =========================== */
   async function renderMenteesView(main, user) {
-    const mentees = await API.listUsers("user");
-    if (currentSub) {
-      const m = await API.getUser(currentSub).catch(() => null);
+    const sub = currentSub;
+    const [mentees, pending] = await Promise.all([API.listUsers("user"), API.pendingMentees()]);
+    if (sub) {
+      const request = pending.find(p => p.id === sub);
+      if (request) {
+        const back = el("button", { class: "btn btn-ghost btn-sm" }, ["Все педагоги"]);
+        back.addEventListener("click", () => go("mentees"));
+        main.append(back, mentorRequestsCard([request], true));
+        return;
+      }
+      const m = mentees.find(p => p.id === sub);
       if (m) return renderMenteeDetail(main, m);
     }
     topbar(main, "Мои педагоги", `${mentees.length} подопечных`);
+    if (sub) main.appendChild(el("p", { role: "status" }, ["Эта заявка или карточка больше недоступна."]));
+    if (pending.length) main.appendChild(mentorRequestsCard(pending));
 
     const reports = await API.menteeReports();
     const reviewSection = el("section", { class: "mentor-review-section" }, [

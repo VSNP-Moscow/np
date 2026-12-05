@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="assets/css/styles.css?v=20261202-studio">
 <link rel="stylesheet" href="assets/css/welcome.css?v=20261205-dialog">
 <link rel="stylesheet" href="assets/css/atlas.css?v=20261202-2">
-<link rel="stylesheet" href="assets/css/mentor.css?v=20261205-dialog">
+<link rel="stylesheet" href="assets/css/mentor.css?v=20261205-requests">
 </head>
 <body>
 
@@ -148,10 +148,10 @@
 <script>
   // В объединённом режиме фронтенд и API работают на одном адресе.
   // Внешний API можно указать до загрузки страницы через window.NP_API_BASE.
-  window.NP_API_BASE = "/demo/api";
+  window.NP_API_BASE ||= location.pathname.startsWith("/demo/") ? "/demo/api" : "/api";
 </script>
 <script src="assets/js/api.js?v=20261201-roadmap"></script>
 <script src="assets/js/icons.js?v=20261201-report"></script>
-<script src="assets/js/app.js?v=20261205-dialog2"></script>
+<script src="assets/js/app.js?v=20261205-requests2"></script>
 </body>
 </html>

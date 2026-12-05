@@ -42,6 +42,30 @@ test("new teacher starts with an open diagnostic and no answer choices", async (
   await expect(page.locator('.nav-link[data-view="roadmap"]')).toHaveCount(0);
 });
 
+test("mentor accepts a pending request from its notification on mobile", async ({ page, request }) => {
+  const teacher = await registerAndVerify(request, {
+    fullName: "Педагог Тестовой Заявки", email: `mentorship-${Date.now()}@test.local`, password: "12345678",
+    role: "user", subject: "Математика", school: "Тестовая школа", region: "Москва",
+  });
+  const mentor = (await api(request, "/auth/login", { method: "POST", data: { email: "mentor@np.ru", password: "123456" } })).body;
+  const sent = await api(request, `/users/mentors/${mentor.user.id}/request`, { method: "POST", token: teacher.token });
+  expect(sent.body.user.mentorStatus).toBe("pending");
+  const inbox = await api(request, "/notifications", { token: mentor.token });
+  const link = inbox.body.notifications.find(n => n.link === `#/mentees/${teacher.user.id}`).link;
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.addInitScript(token => localStorage.setItem("np_token", token), mentor.token);
+  await page.goto(`${baseURL}/${link}`);
+  await expect(page.getByRole("heading", { name: "Заявка на наставничество" })).toBeVisible();
+  await page.getByRole("button", { name: "Принять", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Педагог Тестовой Заявки" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Принять", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Все педагоги" }).click();
+  await expect(page.getByText("Педагог Тестовой Заявки", { exact: true })).toBeVisible();
+  const profile = await api(request, `/users/${teacher.user.id}`, { token: teacher.token });
+  expect(profile.body.user.mentorStatus).toBe("confirmed");
+});
+
 test("mentor edits and approves without allowing AI to replace the published version", async ({ request }) => {
   const email = `workflow-${Date.now()}@test.local`;
   const registered = await registerAndVerify(request, {

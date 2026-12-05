@@ -27,6 +27,10 @@ func openDB(path string) (*sql.DB, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if _, err := db.Exec(chatFilesSchema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("initialize chat file storage: %w", err)
+	}
 	return db, nil
 }
 

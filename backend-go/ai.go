@@ -3,7 +3,8 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 )
@@ -94,20 +95,36 @@ func (a *app) handleChatGet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, err := a.db.Query("SELECT role, text, chips, action FROM ai_chats WHERE user_id = ? ORDER BY id ASC", u.ID)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT m.id, m.role, m.text, m.chips, m.action, f.id, f.name, f.mime_type, f.size
+		FROM ai_chats m LEFT JOIN ai_chat_files f ON m.id = f.message_id
+		WHERE m.user_id = ? ORDER BY m.id, f.id`, u.ID)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, "Internal error")
 		return
 	}
 	defer rows.Close()
 	messages := []map[string]any{}
+	var lastID int64
 	for rows.Next() {
+		var id int64
 		var role, text string
-		var chips, action sql.NullString
-		if err := rows.Scan(&role, &text, &chips, &action); err != nil {
+		var chips, action, fileID, name, mimeType sql.NullString
+		var size sql.NullInt64
+		if err := rows.Scan(&id, &role, &text, &chips, &action, &fileID, &name, &mimeType, &size); err != nil {
+			apiError(w, http.StatusInternalServerError, "Internal error")
+			return
+		}
+		if len(messages) > 0 && id == lastID {
+			msg := messages[len(messages)-1]
+			files, _ := msg["attachments"].([]chatFile)
+			msg["attachments"] = append(files, chatFile{ID: fileID.String, Name: name.String, Type: mimeType.String, Size: int(size.Int64)})
 			continue
 		}
+		lastID = id
 		msg := map[string]any{"role": role, "text": text}
+		if fileID.Valid {
+			msg["attachments"] = []chatFile{{ID: fileID.String, Name: name.String, Type: mimeType.String, Size: int(size.Int64)}}
+		}
 		if chips.Valid && chips.String != "" && chips.String != "null" {
 			var parsed any
 			if json.Unmarshal([]byte(chips.String), &parsed) == nil && parsed != nil {
@@ -119,17 +136,17 @@ func (a *app) handleChatGet(w http.ResponseWriter, r *http.Request) {
 		}
 		messages = append(messages, msg)
 	}
+	if err := rows.Err(); err != nil {
+		apiError(w, http.StatusInternalServerError, "Internal error")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
+		"attachmentsEnabled": a.chatStorage != nil,
 		"messages":           messages,
 		"diagnosticActive":   a.isDiagnosticActive(u.ID),
 		"diagnosticProgress": a.diagnosticProgress(u.ID),
 	})
-}
-
-func (a *app) saveChatRow(userID, role, text string) (int64, error) {
-	var id int64
-	err := a.db.QueryRow("INSERT INTO ai_chats (user_id, role, text) VALUES (?,?,?) RETURNING id", userID, role, text).Scan(&id)
-	return id, err
 }
 
 // handleChatPost — порт POST /api/ai/chat (с патчем фильтрации canned-истории).
@@ -139,23 +156,58 @@ func (a *app) handleChatPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Text string `json:"text"`
+		Text        string       `json:"text"`
+		Format      string       `json:"format"`
+		Attachments []chatUpload `json:"attachments"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
-		apiError(w, http.StatusBadRequest, "Некорректный запрос")
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
+	err := dec.Decode(&body)
+	if err == nil {
+		if trailing := dec.Decode(new(any)); trailing != io.EOF {
+			err = trailing
+			if err == nil {
+				err = errors.New("extra JSON value")
+			}
+		}
+	}
+	if err != nil {
+		var limit *http.MaxBytesError
+		if errors.As(err, &limit) {
+			apiError(w, http.StatusRequestEntityTooLarge, "Запрос слишком большой")
+		} else {
+			apiError(w, http.StatusBadRequest, "Некорректный запрос")
+		}
 		return
 	}
 	text := strings.TrimSpace(body.Text)
-	if text == "" {
-		apiError(w, http.StatusBadRequest, "Пустое сообщение")
+	if len(text) > 16<<10 || (text == "" && len(body.Attachments) == 0) {
+		apiError(w, http.StatusBadRequest, "Добавьте файл или введите сообщение не длиннее 16 КБ")
 		return
 	}
-	id, err := a.saveChatRow(u.ID, "user", text)
+	format := body.Format
+	if format != "" && format != "txt" && format != "md" {
+		apiError(w, http.StatusBadRequest, "Выберите TXT или MD")
+		return
+	}
+	if format == "" && a.chatStorage != nil {
+		format = requestedChatFormat(text)
+	}
+	files, err := parseChatUploads(body.Attachments)
 	if err != nil {
-		apiError(w, http.StatusInternalServerError, "Internal error")
+		apiError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	rows, err := a.db.Query("SELECT role, text FROM ai_chats WHERE user_id = ? AND id < ? ORDER BY id DESC LIMIT 8", u.ID, id)
+	if len(files) > 0 || format != "" {
+		if a.isDiagnosticActive(u.ID) {
+			apiError(w, http.StatusBadRequest, "Во время диагностики чат принимает только текст")
+			return
+		}
+		if a.chatStorage == nil {
+			apiError(w, http.StatusServiceUnavailable, "Хранилище вложений не настроено")
+			return
+		}
+	}
+	rows, err := a.db.QueryContext(r.Context(), "SELECT role, text FROM ai_chats WHERE user_id = ? ORDER BY id DESC LIMIT 8", u.ID)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, "Internal error")
 		return
@@ -167,7 +219,12 @@ func (a *app) handleChatPost(w http.ResponseWriter, r *http.Request) {
 			history = append(history, chatRow{role, msgText})
 		}
 	}
+	err = rows.Err()
 	rows.Close()
+	if err != nil {
+		apiError(w, http.StatusInternalServerError, "Internal error")
+		return
+	}
 	// в обратном порядке + фильтр canned-ответов (патч Node)
 	ordered := make([]chatRow, 0, len(history))
 	for i := len(history) - 1; i >= 0; i-- {
@@ -186,11 +243,22 @@ func (a *app) handleChatPost(w http.ResponseWriter, r *http.Request) {
 		msgs = append(msgs, ChatMessage{Role: role, Content: m.text})
 	}
 	ctx := r.Context()
-	replyText := assistantReply(ctx, a, u, text, msgs)
-	if _, err := a.saveChatRow(u.ID, "ai", replyText); err != nil {
-		log.Printf("[chat] save ai row: %v", err)
+	var replyText string
+	var replyFiles []chatFile
+	if len(files) > 0 || format != "" {
+		replyText, replyFiles = a.replyWithChatFiles(ctx, text, msgs, files, format)
+	} else {
+		replyText = assistantReply(ctx, a, u, text, msgs)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"messages": []map[string]any{{"role": "ai", "text": replyText}}})
+	if err := a.saveChatExchange(ctx, u.ID, text, replyText, files, replyFiles); err != nil {
+		apiError(w, http.StatusInternalServerError, "Не удалось сохранить сообщения")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"message":  chatMessagePayload("user", text, files),
+		"messages": []map[string]any{chatMessagePayload("ai", replyText, replyFiles)},
+	})
 }
 
 type chatRow struct {

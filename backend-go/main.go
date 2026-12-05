@@ -30,9 +30,25 @@ func main() {
 	}
 	defer db.Close()
 
+	a := newApp(cfg, db)
+	a.chatStorage, err = openS3ChatStorageFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if dir := os.Getenv("NP_CHAT_FILES_DIR"); dir != "" {
+		if a.chatStorage != nil {
+			log.Fatal("configure either S3 or NP_CHAT_FILES_DIR, not both")
+		}
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			log.Fatalf("open private chat storage: %v", err)
+		}
+		defer root.Close()
+		a.chatStorage = localChatStorage{root: root}
+	}
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           newApp(cfg, db).routes(),
+		Handler:           a.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("np-go listening on %s; Node upstream: %s; db: %s; tooken: %v", cfg.Addr, cfg.NodeUpstream.Redacted(), dbPath, cfg.TookenKey != "")

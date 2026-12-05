@@ -14,12 +14,13 @@ import (
 
 // app — зависимости приложения.
 type app struct {
-	db      *sql.DB
-	tooken  *TookenClient
-	jobs    *JobRegistry
-	limiter *rateLimiter
-	proxy   http.Handler
-	secret  string
+	db          *sql.DB
+	tooken      *TookenClient
+	jobs        *JobRegistry
+	limiter     *rateLimiter
+	proxy       http.Handler
+	secret      string
+	chatStorage chatStorage
 }
 
 // requireAuth — порт middleware/auth.js: Bearer-токен -> загрузка пользователя.

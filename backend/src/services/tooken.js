@@ -1,5 +1,5 @@
 export const TOOKEN_MODEL = process.env.TOOKEN_MODEL || "qwen3.8-flash";
-export const TOOKEN_SEARCH_MODEL = process.env.TOOKEN_SEARCH_MODEL || "gpt-5.6-luna";
+export const TOOKEN_SEARCH_MODEL = process.env.TOOKEN_SEARCH_MODEL || "gpt-5.6-sol";
 
 export function publicSourceUrl(value) {
   try {

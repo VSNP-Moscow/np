@@ -53,6 +53,12 @@
 .mentor-request-actions .btn { min-height: 44px; }
 .mentor-request-feedback { flex-basis: 100%; color: var(--welcome-muted); margin: 0; font-size: .9rem; }
 .mentor-request-feedback:empty { height: 0; margin-top: -10px; }
+.methodical-guide, .methodical-track { margin-block: 12px; color: var(--welcome-ink); }
+.methodical-track { padding-inline: 12px; border-radius: 12px; background: var(--welcome-paper); }
+:is(.methodical-guide, .methodical-track) summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 700; }
+:is(.methodical-guide, .methodical-track) p { margin-block: 6px 12px; color: var(--welcome-muted); }
+:is(.methodical-guide, .methodical-track) ul { margin-block: 6px 12px; padding-inline-start: 20px; }
+:is(.methodical-guide, .methodical-track) li { margin-block: 6px; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   body:has(.shell:not(.hidden) .mentor-chat-view) { overflow: hidden; }
   .shell:has(.mentor-chat-view) .mobile-topbar { display: none; }

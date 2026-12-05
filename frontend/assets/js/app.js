@@ -1036,11 +1036,13 @@
       (() => { const b = el("button", { class: "btn btn-primary btn-sm" }, ["Обновить (поиск в интернете)"]); b.addEventListener("click", () => regenerateRoadmap(user)); return b; })(),
     ]);
     if (!API.hasScores(user)) {
+      main.appendChild(methodologyCard());
       main.appendChild(emptyState("map", "Дорожная карта не сформирована", "Пройдите диалоговую диагностику с ИИ-наставником — маршрут соберётся автоматически.", "Начать диагностику", () => go("assistant")));
       return;
     }
     const rm = await API.getRoadmap();
     if (!rm) {
+      main.appendChild(methodologyCard());
       main.appendChild(emptyState("map", "Карта ещё не построена", "Нажмите «Обновить», чтобы ИИ нашёл мероприятия под ваши баллы.", "Построить карту", () => regenerateRoadmap(user)));
       return;
     }
@@ -1145,6 +1147,7 @@
     main.appendChild(el("h3", { style: "margin:26px 0 4px; font-size:18px; text-align:center;" }, ["Ваш путь обучения"]));
     main.appendChild(renderJourneyMap(rm, progress, approved));
 
+    main.appendChild(methodologyCard());
     main.appendChild(el("h3", { style: "margin:30px 0 4px; font-size:18px;" }, ["Мероприятия по компетенциям"]));
     (rm.priorities || []).forEach(p => main.appendChild(roadmapCompCard(p, approved)));
 
@@ -1210,6 +1213,34 @@
     document.body.appendChild(backdrop);
   }
 
+  function methodicalSource(id, describe = false) {
+    const source = window.NP_METHOD.sources[id];
+    return el("li", {}, [
+      el("a", { class: "source-link", href: source.url, target: "_blank", rel: "noopener noreferrer" }, [source.title]),
+      describe ? el("p", {}, [source.note]) : null,
+    ]);
+  }
+
+  function methodologyCard() {
+    const details = el("details", { class: "card methodical-guide" }, [
+      el("summary", { class: "card-title" }, ["Методическая основа маршрута"]),
+      el("p", {}, ["Выберите одну задачу по результатам диагностики. Согласуйте с наставником ожидаемый результат, попробуйте приём в работе и обсудите, что изменилось. Баллы платформы — ориентир для развития, а не результат аттестации."]),
+      el("ul", {}, Object.keys(window.NP_METHOD.sources).map(id => methodicalSource(id, true))),
+    ]);
+    return details;
+  }
+
+  function methodicalTrack(id) {
+    const track = window.NP_METHOD.tracks[id];
+    if (!track) return null;
+    return el("details", { class: "methodical-track" }, [
+      el("summary", {}, ["Практический шаг и источники"]),
+      el("p", {}, [el("b", {}, ["Что сделать: "]), track.task]),
+      el("p", {}, [el("b", {}, ["Что обсудить с наставником: "]), track.evidence]),
+      el("ul", {}, track.sources.map(source => methodicalSource(source))),
+    ]);
+  }
+
   function roadmapCompCard(p, canAct = true) {
     const comp = API.competency(p.competency) || { icon: "?", label: p.competency, color: "purple" };
     const weak = p.score > 0 && p.score <= 2;
@@ -1219,16 +1250,8 @@
       el("div", { style: "flex:1;" }, [el("div", { style: "font-weight:800; font-size:15px;" }, [comp.label]), weak ? el("span", { class: "badge badge-warn" }, ["Дефицит — приоритет"]) : null]),
       el("div", { class: "mono", style: `font-size:19px; font-weight:700; color:${weak ? "var(--magenta-ink)" : "var(--purple-ink)"};` }, [p.score ? p.score + "/5" : "—"]),
     ]));
-    const tipsBtn = el("button", { class: "btn btn-ghost btn-sm", style: "margin-bottom:12px;" }, ["Советы Минпросвещения по этому направлению"]);
-    const tipsBox = el("div", { style: "display:none; font-size:12.5px; color:var(--ink-soft); background:var(--bg-alt); padding:10px 14px; border-radius:12px; margin-bottom:12px; white-space:pre-line;" });
-    tipsBtn.addEventListener("click", async () => {
-      if (tipsBox.style.display === "block") { tipsBox.style.display = "none"; return; }
-      tipsBox.style.display = "block"; tipsBox.textContent = "Загружаю…";
-      const t = await API.getTips(p.competency);
-      tipsBox.textContent = t.text;
-    });
-    card.appendChild(tipsBtn);
-    card.appendChild(tipsBox);
+    const track = methodicalTrack(p.competency);
+    if (track) card.appendChild(track);
     if (!p.events || !p.events.length) {
       card.appendChild(el("p", { style: "font-size:13px; color:var(--ink-faint);" }, ["Мероприятий по этому направлению в регионе не найдено."]));
     } else {

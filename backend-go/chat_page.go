@@ -310,7 +310,7 @@ func readChatPageSubmission(w http.ResponseWriter, r *http.Request) (chatPageSub
 		var limit int64 = chatPageTextLimit
 		switch name {
 		case "format":
-			limit = 2
+			limit = int64(len("txt"))
 		case "files":
 			if filename == "" {
 				limit = 0 // An unselected file input sends an empty part.

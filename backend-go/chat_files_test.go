@@ -138,6 +138,9 @@ func TestChatPageMultipart(t *testing.T) {
 	cookie := &http.Cookie{Name: chatPageCookie, Value: signToken(uid, a.chatPageSecret())}
 	var form bytes.Buffer
 	writer := multipart.NewWriter(&form)
+	if err := writer.WriteField("format", "txt"); err != nil {
+		t.Fatal(err)
+	}
 	part, err := writer.CreateFormFile("files", "lesson.txt")
 	if err != nil {
 		t.Fatal(err)

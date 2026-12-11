@@ -14,15 +14,26 @@ import (
 
 func main() {
 	cfg := configFromEnv()
-	if cfg.NodeUpstream == nil {
-		log.Fatal("NODE_UPSTREAM must be an http(s) origin, e.g. http://127.0.0.1:4000")
+	if cfg.JWTSecret == developmentJWTSecret {
+		log.Fatal("set JWT_SECRET before starting the Go backend")
 	}
-	if err := validateUpstream(cfg.NodeUpstream); err != nil {
-		log.Fatal(err)
+	if !cfg.ChatOnly {
+		if cfg.NodeUpstream == nil {
+			log.Fatal("NODE_UPSTREAM must be an http(s) origin, e.g. http://127.0.0.1:4000")
+		}
+		if err := validateUpstream(cfg.NodeUpstream); err != nil {
+			log.Fatal(err)
+		}
 	}
 	dbPath := cfg.DBPath
 	if dbPath == "" {
 		dbPath = "navpedagoga.sqlite"
+	}
+	if cfg.ChatOnly {
+		info, err := os.Stat(dbPath)
+		if err != nil || !info.Mode().IsRegular() {
+			log.Fatal("NP_CHAT_ONLY requires an existing SQLite database file")
+		}
 	}
 	db, err := openDB(dbPath)
 	if err != nil {
@@ -51,7 +62,7 @@ func main() {
 		Handler:           a.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	log.Printf("np-go listening on %s; Node upstream: %s; db: %s; tooken: %v", cfg.Addr, cfg.NodeUpstream.Redacted(), dbPath, cfg.TookenKey != "")
+	log.Printf("np-go listening on %s; chat-only: %v; attachments: %v; tooken: %v", cfg.Addr, cfg.ChatOnly, a.chatStorage != nil, cfg.TookenKey != "")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -21,6 +21,7 @@ type app struct {
 	proxy       http.Handler
 	secret      string
 	chatStorage chatStorage
+	chatOnly    bool
 }
 
 // requireAuth — порт middleware/auth.js: Bearer-токен -> загрузка пользователя.

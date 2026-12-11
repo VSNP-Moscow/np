@@ -179,6 +179,7 @@ func (a *app) renderChatHistory(w http.ResponseWriter, r *http.Request, id strin
 	var result struct {
 		Messages           []chatPageMessage
 		AttachmentsEnabled bool `json:"attachmentsEnabled"`
+		DiagnosticActive   bool `json:"diagnosticActive"`
 	}
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &result) != nil {
 		data.HistoryUnavailable = true
@@ -186,7 +187,7 @@ func (a *app) renderChatHistory(w http.ResponseWriter, r *http.Request, id strin
 			status = http.StatusBadGateway
 		}
 	} else {
-		data.AttachmentsEnabled = result.AttachmentsEnabled
+		data.AttachmentsEnabled = result.AttachmentsEnabled && !result.DiagnosticActive
 		data.Messages = result.Messages
 		for i := range data.Messages {
 			files := data.Messages[i].Attachments[:0]

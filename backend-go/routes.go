@@ -11,7 +11,7 @@ import (
 // newApp собирает приложение. db == nil — режим «только прокси» (используется
 // тестами реверс-прокси и стартом без базы).
 func newApp(cfg Config, db *sql.DB) *app {
-	a := &app{db: db, secret: cfg.JWTSecret, jobs: newJobRegistry(), limiter: newRateLimiter()}
+	a := &app{db: db, secret: cfg.JWTSecret, jobs: newJobRegistry(), limiter: newRateLimiter(), chatOnly: cfg.ChatOnly}
 	// Клиент создаём всегда: available() проверяет ключ, а поля
 	// model/searchModel нужны для /api/health и /api/ai/status даже офлайн.
 	a.tooken = &TookenClient{
@@ -36,6 +36,14 @@ func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealthz)
 	if a.db != nil {
+		mux.HandleFunc("GET /api/ai/chat/view", a.handleChatPageGet)
+		mux.HandleFunc("POST /api/ai/chat/view", a.handleChatPagePost)
+		mux.HandleFunc("GET /api/ai/chat/view/files/{id}", a.handleChatPageFile)
+	}
+	if a.chatOnly {
+		return mux
+	}
+	if a.db != nil {
 		mux.HandleFunc("GET /api/health", a.handleHealth)
 		mux.HandleFunc("POST /api/auth/login", a.handleLogin)
 		mux.HandleFunc("GET /api/auth/me", a.handleMe)
@@ -44,9 +52,6 @@ func (a *app) routes() http.Handler {
 		mux.HandleFunc("GET /api/ai/chat", a.handleChatGet)
 		mux.HandleFunc("POST /api/ai/chat", a.handleChatPost)
 		mux.HandleFunc("GET /api/ai/chat/files/{id}", a.handleChatFile)
-		mux.HandleFunc("GET /api/ai/chat/view", a.handleChatPageGet)
-		mux.HandleFunc("POST /api/ai/chat/view", a.handleChatPagePost)
-		mux.HandleFunc("GET /api/ai/chat/view/files/{id}", a.handleChatPageFile)
 		mux.HandleFunc("GET /api/ai/roadmap", a.handleRoadmapGet)
 		mux.HandleFunc("POST /api/ai/roadmap/generate", a.handleRoadmapGenerate)
 		mux.HandleFunc("GET /api/ai/roadmap/generation/{id}", a.handleGenerationGet)

@@ -107,6 +107,29 @@ func TestChatAttachmentsStoredOutsideDB(t *testing.T) {
 	}
 }
 
+func TestChatOnlyRoutes(t *testing.T) {
+	a := newApp(Config{ChatOnly: true, JWTSecret: "test-secret"}, newTestDB(t))
+	h := a.routes()
+	for _, tc := range []struct {
+		method, path string
+		status       int
+	}{
+		{"GET", "/healthz", 200},
+		{"GET", chatPagePath, 200},
+		{"POST", chatPagePath, 403},
+		{"GET", chatPagePath + "/files/test", 303},
+		{"GET", "/api/health", 404},
+		{"GET", "/api/ai/chat", 404},
+		{"POST", "/api/auth/login", 404},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+		if rec.Code != tc.status {
+			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, rec.Code, tc.status)
+		}
+	}
+}
+
 func TestChatPageMultipart(t *testing.T) {
 	t.Setenv("NP_CHAT_PAGE_ORIGIN", "https://demo.example")
 	a := newTestApp(t, newFakeTooken(t, nil))
